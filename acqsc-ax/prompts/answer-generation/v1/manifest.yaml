@@ -1,0 +1,56 @@
+version: "1.6.8"
+released_at: "2026-10-01"
+
+rag_system_prompt: "rag/system.md"
+answerability_system_prompt: "rag/answerability.md"
+
+model:
+  temperature: 0
+
+# 에이전트별 최종 답변 생성 방식이다.
+# fixed_data: MCP 조회 dict를 정해진 형식으로 출력
+# rag: MCP 조회 dict를 참고 문서로 사용하여 LLM이 답변 생성
+agent_response_modes:
+  PERFORMANCE_FEE: "fixed_data"
+  FEE_POLICY: "rag"
+  QUALIFICATION: "rag"
+  RP: "fixed_data"
+  PRODUCT_GUIDE: "rag"
+  TABLET: "rag"
+
+default_response_mode: "fixed_data"
+
+# 공통 rag/system.md 뒤에 선택된 세부시나리오 지침을 추가한다.
+scenario_answer_prompts:
+  PERFORMANCE_FEE:
+    PERFORMANCE_SUMMARY_TOTAL: "rag/performance_fee/performace_summary_total.md"
+    COMPOSITE_CONVERSION_SCORE: "rag/performance_fee/composite_conversion_score.md"
+    COMPOSITE_CONVERSION_EXCLUDED: "rag/performance_fee/composite_conversion_excluded.md"
+    UNREGISTERED_MEMBER_SUMMARY: "rag/performance_fee/unregistered_member_summary.md"
+    DISPOSAL_FEE_SUMMARY: "rag/performance_fee/performace_summary_total.md"
+    FEE_ITEM_DETAILS: "rag/performance_fee/performace_summary_total.md"
+    WITHHOLDING_TAX: "rag/performance_fee/performace_summary_total.md"
+  FEE_POLICY:
+    FEE_CONVERSION_CRITERIA: "rag/fee_policy/fee_conversion_criteria.md"
+  PRODUCT_GUIDE:
+    CARD_PRODUCT_GUIDE_SEARCH: "rag/product_guide/card_product_guide_search.md"
+  QUALIFICATION:
+    NEW_MEMBER_QUALIFICATION: "rag/qualification/new_member_qualification.md"
+    FOREIGNER_QUALIFICATION: "rag/qualification/foreigner_qualification.md"
+    MINOR_QUALIFICATION: "rag/qualification/minor_qualification.md"
+    FAMILY_CARD_ISSUANCE_QUALIFICATION: "rag/qualification/family_card_issuance_qualification.md"
+  RP:
+    APARTMENT_MANAGEMENT_FEE_AUTOPAY_GUIDE: "rag/rp/apartment_management_fee_autopay_guide.md"
+    CITY_GAS_AUTOPAY_GUIDE: "rag/rp/city_gas_autopay_guide.md"
+    SOCIAL_INSURANCE_AUTOPAY_GUIDE: "rag/rp/social_insurance_autopay_guide.md"
+    ELECTRICITY_TV_FEE_AUTOPAY_GUIDE: "rag/rp/electricity_tv_fee_autopay_guide.md"
+    SAMSUNG_POSTPAID_HIPASS_CARD_GUIDE: "rag/rp/samsung_postpaid_hipass_card_guide.md"
+    PAYMENT_NOTIFICATION_SERVICE_GUIDE: "rag/rp/payment_notification_service_guide.md"
+    PAYMENT_DATE_CREDIT_PERIOD_GUIDE: "rag/rp/payment_date_credit_period_guide.md"
+  TABLET:
+    TABLET_ISSUE: "rag/tablet/tablet_issue.md"
+
+exception_answers:
+  ACKNOWLEDGEMENT: "네, 추가로 궁금한 사항이 있으면 말씀해 주세요."
+  EMPTY_QUERY: "질문 내용을 확인할 수 없습니다. 조회하거나 문의할 내용을 구체적으로 입력해 주세요."
+  OUT_OF_SCOPE: "카드 모집인 업무와 관련된 질문을 입력해 주세요."

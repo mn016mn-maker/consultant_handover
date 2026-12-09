@@ -1,0 +1,138 @@
+// Run: node tests/test_langfuse_monitor.js. No network or browser dependency.
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const html = fs.readFileSync('static/langfuse_monitor.html', 'utf8');
+const nodes = new Map();
+const element = id => {
+  if (!nodes.has(id)) nodes.set(id, {value:'',innerHTML:'',textContent:'',className:'',checked:false,
+    addEventListener(event, fn) {this[event] = fn;}});
+  return nodes.get(id);
+};
+const requests=[];
+const browserRequests=[];
+const requestOptions=[];
+let responses=[];
+const context = vm.createContext({console, URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
+  MONITOR_PROXY_PATH:'/monitor-proxy',
+  location:{protocol:'http:',origin:'http://localhost',pathname:'/langfuse/monitor'},
+  document:{getElementById:element, querySelectorAll:()=>[]},
+  fetch:async (url,options)=>{browserRequests.push(new URL(url));const body=JSON.parse(options.body);const remote=new URL(body.url);remote.search=new URLSearchParams(body.params);requests.push(remote);requestOptions.push(options);const data=responses.shift();return {ok:true,status:200,json:async()=>data};},
+});
+vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
+const run = code => vm.runInContext(code, context);
+(async()=>{
+  const summaryHtml = run('dataView({metadata:{monitoring:{schemaVersion:2,mcpExecutions:[{tool_name:"lookup",outcome:"NO_DATA",resultCount:0,callCount:2,duration_seconds:0.5,contentRecorded:false,arguments:{month:"202610"}}]}}})');
+  assert.match(summaryHtml, /NO_DATA/);
+  assert.match(summaryHtml, /0건/);
+  assert.match(summaryHtml, /2회/);
+  assert.match(summaryHtml, /원본 데이터 저장 안 함/);
+  assert.match(summaryHtml, /202610/);
+  run('demo()');
+  assert.match(element('detail').innerHTML, /sample-1/);
+  assert.equal(requests.length, 0, 'demo must never call the API');
+  run("state.tab='prompts';renderDetail()");
+  assert.match(element('detail').innerHTML, /sample-only/);
+  run("state.detail.metadata.finalAnswer='<img src=x onerror=alert(1)>';renderDetail()");
+  assert(!element('detail').innerHTML.includes('<img src=x'));
+  assert.match(element('detail').innerHTML, /&lt;img/);
+  run("range('today')");
+  assert(element('fromTime').value.endsWith('T00:00'));
+  run("state.query={endpoint:'https://example.test/langfuse/traces',params:{userId:'USER',sessionId:'s1',fromTimestamp:'2026-10-20T09:00:00+09:00',toTimestamp:'2026-10-20T10:00:00+09:00'}}");
+  responses.push({data:[{id:'t1',userId:'USER',sessionId:'s1',metadata:{originalQuestion:'test'}}],meta:{totalPages:2}});
+  await run('load(1)');
+  assert.equal(requests[0].searchParams.get('fromTimestamp'),'2026-10-20T09:00:00+09:00');
+  assert(requests[0].href.includes('%2B09%3A00'));
+  assert.equal(requests[0].searchParams.get('userId'),'USER');
+  responses.push({id:'t1',userId:'USER',observations:[]});
+  await run("select('t1')");
+  assert.equal(requests[1].searchParams.get('traceId'),'t1');
+  assert.equal(requests[1].searchParams.get('userId'),'USER');
+  responses.push({data:[],meta:{totalPages:0}});
+  await run('load(1)');
+  assert(element('next').disabled);
+  assert.match(element('notice').textContent,/조회 결과가 없습니다/);
+  responses.push({data:[{id:'old'}],meta:{totalPages:1}});
+  await run('load(1)');
+  responses.push({data:[{id:'old'}],meta:{totalPages:1}});
+  await run("select('old')");
+  assert.match(element('notice').textContent,/상세 조회 미지원/);
+  element('endpoint').value='https://example.test/langfuse/traces?page=2';
+  element('userId').value='USER';element('sessionId').value='s1';
+  element('fromTime').value='2026-10-20T09:00';element('toTime').value='2026-10-20T10:00';
+  element('authMode').value='bearer';element('authorization').value='Bearer TEST-TOKEN';
+  element('extraParams').value='{"limit":25}';
+  run('state.query=readRequest()');
+  assert.equal(run('state.query.authorization'),'Bearer TEST-TOKEN');
+  responses.push({data:[{id:'auth-trace'}],meta:{totalPages:2}});
+  await run('load(2)');
+  assert.equal(requestOptions.at(-1).headers.Authorization,'Bearer TEST-TOKEN');
+  assert.equal(requests.at(-1).searchParams.get('limit'),'25');
+  assert.equal(requests.at(-1).searchParams.get('page'),'2');
+  assert(!requests.at(-1).href.includes('TEST-TOKEN'));
+  responses.push({id:'auth-trace',observations:[]});
+  await run("select('auth-trace')");
+  assert.equal(requestOptions.at(-1).headers.Authorization,'Bearer TEST-TOKEN');
+  element('authMode').value='raw';element('authorization').value='Custom abc';
+  assert.equal(run('readRequest().authorization'),'Custom abc');
+  element('clearToken').onclick();
+  assert.equal(run('state.query.authorization'),'');
+  const requestCount=requests.length;
+  element('responseJson').value=JSON.stringify({id:'paste-1',metadata:{originalQuestion:'last month?',refinedQuestion:'September results'},observations:[
+    {id:'g1',type:'GENERATION',name:'llm.refinement',usage:{input:10,output:4,total:14},output:{result:[[{text:JSON.stringify({refined_query:'September results',status:'COMPLETE',used_history:false,inherit_active_period:false})}]]}},
+    {id:'g2',type:'GENERATION',name:'llm.answer',usageDetails:{input:20,output:6,total:26}}
+  ]});
+  run('importResponse()');
+  assert.equal(requests.length,requestCount);
+  assert.match(run('tokenSummary(state.detail)'),/>40</);
+  run("state.tab='refinement';renderDetail()");
+  assert.match(element('detail').innerHTML,/September results/);
+  assert.match(element('detail').innerHTML,/COMPLETE/);
+  assert.match(element('detail').innerHTML,/FALSE/);
+  element('extraParams').value='[]';
+  assert.throws(()=>run('readRequest()'));
+  element('extraParams').value='{"orderBy":"timestamp.asc"}';
+  assert.throws(()=>run('readRequest()'), /orderBy/);
+  element('extraParams').value='{}';
+  element('fromTime').value='';element('toTime').value='';
+  run('state.query=readRequest()');
+  assert.equal(run('state.query.params.fromTimestamp'),undefined);
+  assert.equal(run('state.query.params.toTimestamp'),undefined);
+  responses.push(null);
+  await run('load(1)');
+  assert.match(element('notice').textContent,/null/);
+  assert(!element('notice').textContent.includes('Cannot read'));
+  element('responseJson').value='null';
+  run('importResponse()');
+  assert(!element('notice').textContent.includes('Cannot read'));
+  element('responseJson').value=JSON.stringify({id:'nullable',metadata:'null',input:'null',output:'null',observations:[null,{id:'g-null',type:'GENERATION',metadata:'null',input:null,output:null,usage:'null'}]});
+  run('importResponse()');
+  for(const tab of ['steps','data','prompts','refinement','raw'])run(`state.tab='${tab}';renderDetail()`);
+  run("state.detail.metadata={scenarios:[null],monitoring:{mcpExecutions:[null]}};state.tab='data';renderDetail()");
+  run("state.query=readRequest();state.query.params.traceId='single'");
+  responses.push({id:'single',metadata:null,observations:null});
+  await run('load(1)');
+  assert.equal(run('state.selected'),'single');
+  assert(html.includes('https://t-gbe.samsungcard.biz/api/gateway/code_serving/170/691/langfuse/traces'));
+  assert(!html.includes('t-gbe.samsung.biz'));
+  run("globalThis.MONITOR_PROXY_PATH='/monitor-proxy'");
+  responses.push({id:'single',observations:[]});
+  await run('load(1)');
+  assert.equal(browserRequests.at(-1).origin,'http://localhost');
+  assert.equal(browserRequests.at(-1).pathname,'/monitor-proxy');
+  assert.equal(requestOptions.at(-1).method,'POST');
+  const proxied=JSON.parse(requestOptions.at(-1).body);
+  assert.equal(proxied.url,'https://example.test/langfuse/traces');
+  assert.equal(proxied.params.userId,'USER');
+  assert.equal(proxied.params.traceId,'single');
+  const beforeMissingProxy=browserRequests.length;
+  run('delete globalThis.MONITOR_PROXY_PATH');
+  await run('load(1)');
+  assert.equal(browserRequests.length,beforeMissingProxy);
+  assert.match(element('notice').textContent,/중계 설정이 없습니다/);
+  assert(browserRequests.every(url=>url.origin==='http://localhost'&&url.pathname==='/monitor-proxy'));
+  console.log('PASS: local proxy transport preserves remote URL and parameters');
+  console.log('PASS: demo, prompt tab, XSS escaping, KST, URL encoding, detail query, empty page, legacy server');
+  console.log('PASS: Bearer/raw auth, query parameters, detail auth, token clear, offline import, token totals, refinement');
+  console.log('PASS: API parameter whitelist, optional dates, null responses, nullable records, single trace, corrected URL');
+})().catch(error=>{console.error(error);process.exitCode=1;});

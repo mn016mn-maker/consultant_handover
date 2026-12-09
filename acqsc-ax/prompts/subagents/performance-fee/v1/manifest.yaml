@@ -1,0 +1,212 @@
+version: "2.7.3"
+released_at: "2026-10-01"
+agent_code: "PERFORMANCE_FEE"
+
+prompt_files:
+  - "scenarios/01_performance_summary.md"
+  - "scenarios/02_composite_conversion.md"
+  - "scenarios/03_unregistered_member.md"
+  - "scenarios/04_disposal_fee.md"
+  - "scenarios/05_fee_details.md"
+  - "scenarios/06_information_inquiry.md"
+  - "scenarios/07_access_restriction.md"
+  # 세부 설명을 모두 읽은 다음 최종 경계·출력 규칙을 적용한다.
+  - "system.md"
+
+model:
+  temperature: 0
+
+# 전체 실적과 일반 수수료 금액을 명시적으로 함께 요청한 문구만 보완한다.
+# 실적/수수료 두 단어의 동시 등장만으로 상세조회에 종합조회를 추가하지 않는다.
+# 나머지 다중 요청은 system.md의 의미 기반 독립 요청 규칙에 따라 분류한다.
+required_match_rules:
+  - name: "실적과 일반 수수료 동시 조회"
+    all_terms:
+      - "전체 실적과 수수료 금액"
+    skip_if_selected_detail_codes:
+      - "COMPOSITE_CONVERSION_SCORE"
+      - "COMPOSITE_CONVERSION_EXCLUDED"
+      - "UNREGISTERED_MEMBER_SUMMARY"
+      - "DISPOSAL_FEE_SUMMARY"
+      - "WITHHOLDING_TAX"
+      - "WITHHOLDING_TAX_FAX_SEND"
+      - "FEE_PAYMENT_DATE_GUIDANCE"
+      - "FEE_FAX_UNAVAILABLE_GUIDANCE"
+      - "FEE_LONG_TERM_HISTORY_GUIDANCE"
+      - "FEE_DETAIL_GUIDANCE"
+      - "CUSTOMER_WITHDRAWAL_REQUEST"
+      - "CUSTOMER_CONVERSION_REQUEST"
+      - "CUSTOMER_UNREGISTERED_IDENTITY_REQUEST"
+      - "OTHER_RECRUITER_DATA_REQUEST"
+      - "CUSTOMER_DISPOSAL_REASON_REQUEST"
+      - "CUSTOMER_SALES_PERFORMANCE_REQUEST"
+      - "CUSTOMER_PERFORMANCE_DETAIL_REQUEST"
+    detail_codes:
+      - "PERFORMANCE_SUMMARY_TOTAL"
+      - "FEE_ITEM_DETAILS"
+
+parameter_definitions:
+  closing_year_month:
+    description: "마감작업년월. 반드시 YYYYMM 형식이며 질문에 없으면 null"
+    pattern: "^[0-9]{6}$"
+  reference_date:
+    description: "기준일자. 반드시 YYYYMMDD 형식이며 질문에 없으면 null"
+    pattern: "^[0-9]{8}$"
+  reference_year:
+    description: "기준년도. 반드시 YYYY 형식이며 질문에 없으면 null"
+    pattern: "^[0-9]{4}$"
+  fax_number:
+    description: "원천징수 내역을 받을 팩스번호. 질문에 없으면 null"
+    pattern: "^[0-9-]{9,13}$"
+
+scenarios:
+  - code: "PERFORMANCE_SUMMARY"
+    name: "실적 종합조회"
+    description: "로그인한 카드 모집인 본인의 환산점수와 실적건수를 조회"
+    details:
+      - code: "PERFORMANCE_SUMMARY_TOTAL"
+        name: "실적 종합 조회"
+        description: "본인의 총·신규·무실적·복합·폐기 환산점수와 건수, 카드 발급·가동 현황을 종합 조회. 신규 매수·신규매수·신규 몇 매·신규 몇매는 신규 카드 발급 건수 조회로 이 detail이며 신규 입회 자격이나 매입 문의로 바꾸지 않음. 고객 개인·타 모집인 조회는 기존 ACCESS_RESTRICTION 우선. 대상 없는 환산 몇 점·환산점수·환산 실적은 이 detail. 복합/RP 또는 통신·아파트·전기·가스·4대보험 등 복합 항목을 지정하면 COMPOSITE_CONVERSION_SCORE, 폐기·회입·차감만 지정하면 DISPOSAL_FEE_SUMMARY, 수수료·세금은 FEE_DETAILS"
+        parameters:
+          - "closing_year_month"
+          - "reference_date"
+        recommended_questions:
+          - "이번 달 실적 항목별 내역도 보여줘"
+          - "지난달 실적과 비교해줘"
+
+  - code: "COMPOSITE_CONVERSION"
+    name: "복합환산조회"
+    description: "본인의 복합/RP 전체 및 항목별 점수·실적·건수와 환산 미반영·누락·불일치 내역 조회"
+    details:
+      - code: "COMPOSITE_CONVERSION_SCORE"
+        name: "복합판매 구분코드별 환산점수 및 실적 건수 조회"
+        description: "복합=RP. 질문에 복합·RP 또는 통신·아파트·전기·가스·리볼빙·4대보험·쇼핑케어·하이패스·모니모·간편결제 항목이 명시된 실제 점수·실적·건수 조회. 대상 없는 환산 몇 점·환산점수·환산 실적은 PERFORMANCE_SUMMARY_TOTAL. RP 뜰 거 있어·올라올 거·몇 점은 포함. 미반영·불일치는 EXCLUDED, 명시적 차감은 DISPOSAL_FEE_SUMMARY"
+        parameters:
+          - "closing_year_month"
+          - "reference_date"
+        recommended_questions:
+          - "복합환산에서 제외된 내역도 알려줘"
+          - "지난달 복합환산 점수와 비교해줘"
+      - code: "COMPOSITE_CONVERSION_EXCLUDED"
+        name: "환산 미반영 내역 조회"
+        description: "점수 안 맞음·덜 뜸·이상함·실적 빠짐 및 환산 다 뜬거에요·모두 반영됐나요 등 전체 반영·누락 여부 확인. 무통장·자동이체/계좌 미연결·자동차 매출·삼성전자 매출·탈회로 미반영된 사유별 건수. 자동이체 연결 안된거 있어·무통장 있어·계좌 연결 안된거 있어·자동이체 미등록건 있어는 환산 언급 없이도 이 detail만 선택. 완료 여부 확인은 SUMMARY·SCORE로 보내지 않음. 명시적 차감 및 단순 탈회 현황은 DISPOSAL_FEE_SUMMARY, 카드 사용등록·대상 없는 미등록 집계는 UNREGISTERED_MEMBER_SUMMARY"
+        parameters:
+          - "closing_year_month"
+        recommended_questions:
+          - "복합판매 구분별 환산점수도 보여줘"
+          - "지난달 환산 미반영 내역과 비교해줘"
+        # MCP 호출 방식은 YAML이 아니라
+        # app/mcp/scenarios/performance_fee.py의
+        # composite_conversion_excluded()에서 전부 제어한다.
+
+  - code: "UNREGISTERED_MEMBER"
+    name: "미등록 회원 조회"
+    description: "카드 사용등록·미등록 현황과 배송·수령 유형별 건수 조회. 자동이체·계좌 미연결·무통장 집계는 EXCLUDED. 실적 미반영 및 개인 식별 요청과 구분"
+    details:
+      - code: "UNREGISTERED_MEMBER_SUMMARY"
+        name: "미등록 회원 현황 조회"
+        description: "카드 사용등록·미등록 총 건수와 카드발급완료·배송업체전달·타인수령·카드반송 건수. 사용등록·미등록 몇명이야·카드 미등록 리스트·대상 없는 미등록 리스트는 이 detail. 몇 명이라는 말도 집계 요청이며 실제 건수를 제공. 자동이체·계좌 미연결·무통장·자동이체 미등록 집계는 COMPOSITE_CONVERSION_EXCLUDED. 이름·연락처·특정 고객 상태 요구는 제한 안내"
+        parameters:
+          - "closing_year_month"
+        recommended_questions:
+          - "지난달 미등록 회원 현황과 비교해줘"
+
+  - code: "DISPOSAL_FEE"
+    name: "폐기 수수료 조회"
+    description: "폐기실적·폐기환산 점수와 건수·회입점수·폐기/회입 수수료·실적 차감·탈회 현황 및 반영 시기 조회"
+    details:
+      - code: "DISPOSAL_FEE_SUMMARY"
+        name: "폐기 환산 및 회입 수수료 조회"
+        description: "본인의 폐기실적·폐기점수·폐기환산건수·회입점수·폐기/회입 수수료·폐기수수료·회입수수료(붙여 쓰기도 동일하며 금액·내역을 물어도 FEE_ITEM_DETAILS나 종합조회가 아닌 이 detail 우선)·점수/환산/실적 차감 및 반영 시기. 탈회한 사람 많아 등 익명 탈회 현황 포함. 단순 누락·불일치는 EXCLUDED, 세금 공제·실지급액은 FEE_ITEM_DETAILS"
+        parameters:
+          - "closing_year_month"
+        recommended_questions:
+          - "지난달 폐기 회입수수료와 비교해줘"
+
+  - code: "FEE_DETAILS"
+    name: "수수료 내역 조회"
+    description: "로그인한 카드 모집인 본인이 실제 지급받은 항목별 수수료·세금·공제·실지급액과 원천징수 내역 조회"
+    details:
+      - code: "FEE_ITEM_DETAILS"
+        name: "항목별 수수료 조회"
+        description: "본인의 급여·월급·수당 및 총수수료·발급·활동·영업활동·증원·팀장·효율·이용·장기효율·기타 지급 항목, 세금·공제·실지급액 명세 조회. RP 수수료도 포함. 팩스 발송·전송 요청 없이 7월 급여·7월급여·이번 달 월급처럼 기간과 지급 항목만 있으면 이 내역 조회이며 지급일 안내를 추가하지 않음. 급여·월급·수당·수수료 내역 팩스 요청은 FEE_FAX_UNAVAILABLE_GUIDANCE이며 별도 조회 요청이 없으면 이 detail을 추가하지 않음. 폐기·회입·환수 수수료는 DISPOSAL_FEE_SUMMARY, 지급일·설명·이상 문의는 INFORMATION_INQUIRY"
+        parameters:
+          - "closing_year_month"
+        recommended_questions:
+          - "지난달 세금과 최종 실지급액도 알려줘"
+      - code: "WITHHOLDING_TAX"
+        name: "원천징수 내역 조회"
+        description: "카드 모집인 본인의 기준년도 원천징수 내역 조회"
+        parameters:
+          - "reference_year"
+        recommended_questions:
+          - "원천징수 내역을 팩스로 보내줘"
+          - "지난달 수수료 세금과 실지급액을 알려줘"
+          - "전년도 원천징수 내역도 보여줘"
+      - code: "WITHHOLDING_TAX_FAX_SEND"
+        name: "원천징수 내역 팩스 전송"
+        description: "원천징수 조회와 독립적으로 팩스번호를 입력받아 MCP 전송 도구를 실행"
+        parameters:
+          - "reference_year"
+          - "fax_number"
+        recommended_questions:
+          - "원천징수 내역을 다시 조회해줘"
+          - "다른 팩스번호로 다시 전송해줘"
+        # action code/message/inputs/validation과 MCP 실행 정책은 전부
+        # app/mcp/scenarios/performance_fee.py의
+        # _withholding_tax_fax_number_action(), withholding_tax_fax_send()에서 제어한다.
+
+  - code: "INFORMATION_INQUIRY"
+    name: "수수료 고정 안내"
+    description: "실제 지급 숫자 조회가 아닌 수수료 지급일, 항목 의미·이상 문의, 일반 수수료 팩스 발송 불가, 장기 수수료 내역 지원 범위에 관한 정상 고정 안내"
+    details:
+      - code: "FEE_DETAIL_GUIDANCE"
+        name: "수수료 항목 설명 및 이상 문의 안내"
+        description: "기타수수료 등 지급 항목 의미·일반 설명과 효율수수료 등 금액 이상 문의. 실제 금액·내역 조회는 FEE_ITEM_DETAILS, 점수 이상·불일치는 COMPOSITE_CONVERSION_EXCLUDED"
+        parameters: []
+      - code: "FEE_PAYMENT_DATE_GUIDANCE"
+        name: "수수료 지급일 안내"
+        description: "급여·월급·수당·일반 수수료의 지급 날짜·시기를 명확히 묻는 경우만 선택. 급여 언제야·7월 급여 언제 들어와·며칠에 지급돼·급여 지급일 등이 해당. 7월 급여·7월급여·이번 달 월급은 해당 월 내역 조회인 FEE_ITEM_DETAILS이며 제외. 월이나 급여라는 단어만으로 지급일 의도를 추론하지 않음. 폐기·회입·차감 적용 시기는 제외"
+        parameters: []
+      - code: "FEE_FAX_UNAVAILABLE_GUIDANCE"
+        name: "일반 수수료 내역 팩스 발송 불가 안내"
+        description: "원천징수가 아닌 일반 수수료·급여·월급·수당 내역의 팩스 발송 요청 및 가능 여부에 대한 고정 안내. 급여내역 팩스보내줘·급여 내역 팩스 보내줘·7월 월급 내역 팩스로 보내줘 포함. 기간이 있어도 단일 팩스 요청은 이 detail만 선택하며 FEE_ITEM_DETAILS를 추가하거나 WITHHOLDING_TAX_FAX_SEND로 바꾸지 않음"
+        parameters: []
+      - code: "FEE_LONG_TERM_HISTORY_GUIDANCE"
+        name: "장기 수수료 내역 안내"
+        description: "월별 조회 범위를 넘어 연간·최근 12개월 수수료 합계나 추이를 묻는 문의"
+        parameters: []
+
+  - code: "ACCESS_RESTRICTION"
+    name: "개인별 상세정보 조회 제한"
+    description: "번호를 조회 키로 지정한 개인 접수·심사·발급 진행상황 및 배송·수령 내역도 제한. 익명 전체 집계·일반 절차·오류코드 문의와 구분. 다른 모집인 데이터·특정 고객의 실적 관련 상세정보·고객 식별 명단 요청을 제한 안내. 고객·회원·사람·리스트 단어만으로 제한하지 않으며 본인의 익명 전체 건수·유형별 집계는 정상 조회"
+    details:
+      - code: "OTHER_RECRUITER_DATA_REQUEST"
+        name: "다른 모집인 정보 조회 제한"
+        description: "로그인한 모집인 본인이 아닌 다른 모집인의 개인별 업무 데이터 조회 요청"
+        parameters: []
+      - code: "CUSTOMER_DISPOSAL_REASON_REQUEST"
+        name: "고객 폐기 여부·사유 조회 제한"
+        description: "고객 폐기·회입 여부·사유·개인의 폐기 시점 및 대상 식별. 이름 없는 폐기/회입 사유 문의도 포함. 본인 집계의 폐기환산 반영 시기는 DISPOSAL_FEE_SUMMARY"
+        parameters: []
+      - code: "CUSTOMER_SALES_PERFORMANCE_REQUEST"
+        name: "고객 매출실적 조회 제한"
+        description: "고객 자동차·차량·삼성전자 구매가 환산·회입·수수료에 미치는 영향, 구매 시기 및 고객 매출 확인 요청"
+        parameters: []
+      - code: "CUSTOMER_PERFORMANCE_DETAIL_REQUEST"
+        name: "기타 고객 실적 상세 조회 제한"
+        description: "접수번호·고객번호·회원번호·신청번호 또는 번호만 지정한 실제 진행상황·진행내역·심사·발급 상태 조회 포함. 번호 위치·길이·띄어쓰기와 무관. 기타 고객·회원별 상세 정보, 개별 접수·발급 기록 및 고객 목록 요청. 접수 리스트·접수 고객리스트·발급 리스트·회원 리스트는 이름이나 고객번호가 없어도 이 detail. 명시적인 전체 집계와 미등록 고객·회원 전용 제한은 제외"
+        parameters: []
+
+      - code: "CUSTOMER_WITHDRAWAL_REQUEST"
+        name: "고객 카드 탈회 이력 안내"
+        description: "특정 고객 카드 탈회 여부·이력·사유 확인. 탈회한 사람 많아 등 전체 집계는 DISPOSAL_FEE_SUMMARY"
+        parameters: []
+      - code: "CUSTOMER_CONVERSION_REQUEST"
+        name: "고객별 환산 반영 확인 제한"
+        description: "특정 고객의 관리비·가스·통신·전기·사회보험 등 점수와 환산 반영 여부 확인"
+        parameters: []
+      - code: "CUSTOMER_UNREGISTERED_IDENTITY_REQUEST"
+        name: "미등록 고객 식별 정보 안내"
+        description: "고객번호·접수번호 등 특정 번호의 배송·수령·반송·등록 상태 조회 포함. 고객번호 136 배송내역 알려줘는 이 제한이며 익명 배송 건수 집계가 아님. 미등록·타인수령·미수령·배송업체전달·반송의 고객별 정보·상태·목록 요청. 미등록 고객·회원의 현황·내역·리스트도 명시적 집계가 없으면 이 detail. 미등록 몇 명·유형별 건수·대상 없는 미등록 리스트는 UNREGISTERED_MEMBER_SUMMARY. 자동이체·계좌 미연결·무통장 집계는 COMPOSITE_CONVERSION_EXCLUDED"
+        parameters: []

@@ -1,0 +1,101 @@
+# 업무일지 (Worklog)
+
+Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누적 기록하는 문서입니다.
+
+---
+
+### [2026-12-08 13:11] | Antigravity
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: `AGENTS.md`의 업무일지 규칙에 따라 `docs/WORKLOG.md` 파일을 최초 생성하고, 작업일지 자동 생성 및 기록 테스트 항목을 추가함.
+- **확인 / 테스트 결과**: `AGENTS.md` 규칙 확인, `docs/WORKLOG.md` 미존재 확인 후 신규 생성 및 포맷 검증 완료 (코드 변경이 없어 별도 빌드/유닛 테스트는 미실행).
+- **다음 모델 전달사항**: 작업일지 테스트 완료 상태이며 별도 남은 이슈 없음. 이후 작업부터는 기존 기록 아래에 새 항목을 이어서(append) 작성하면 됨.
+
+### [2026-12-08 13:11] | GPT
+- **작업 공간 / 브랜치**: acqsc-ax / main
+- **수행 내용**: 기존 Antigravity 기록을 읽고 업무일지에 GPT 테스트 항목을 추가함.
+- **확인 / 테스트 결과**: 기존 바이트 보존과 새 항목의 네 필드를 확인함. 문서 기록만 다뤄 코드 테스트는 생략함.
+- **다음 모델 전달사항**: 테스트 완료. 이후 작업은 이 항목 아래에 이어서 기록할 것.
+
+### [2026-12-08 13:12] | Claude
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: `AGENTS.md` 규칙에 따라 기존 업무일지(Antigravity, GPT 항목)를 읽고, Claude 작업일지 테스트 항목을 추가함. 코드 변경 없음.
+- **확인 / 테스트 결과**: 기존 항목을 수정하지 않고 맨 아래에 append했으며 네 필드 양식을 지킴. 문서만 바꿔서 코드 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: Antigravity, GPT, Claude 세 모델의 작업일지 테스트를 마쳤고 남은 이슈는 없음. 참고로 작업 트리에 아직 커밋하지 않은 코드 변경(`app/domain.py`, `app/mcp/scenarios/performance_fee.py`, `app/subagents/router.py`, 관련 테스트 파일)이 있으니, 다음 작업 전에 이 변경의 의도를 확인할 것.
+
+### [2026-12-08 17:08] | GPT
+- **작업 공간 / 브랜치**: acqsc-ax / main
+- **수행 내용**: 자격기준 문서 검색의 HTTP 200 및 result.isError 응답 처리, 체크포인트 재사용과 재시도 적용 위치를 검토함.
+- **확인 / 테스트 결과**: MockTransport로 기존 MCP 오류 반환 및 Langfuse 상태 테스트 1건 통과. 운영 호출 및 재시도 구현은 검토 범위 밖임.
+- **다음 모델 전달사항**: 구현 시 자격기준 검색의 현재 차수만 재시도하고 업무코드 1001 우선 처리 및 최종 체크포인트 1건을 유지할 것.
+
+### [2026-12-08 17:12] | GPT
+- **작업 공간 / 브랜치**: acqsc-ax / main
+- **수행 내용**: 사용자 관측 경로 result.content[0].text[0].isError와 클라이언트가 읽는 원본 result.isError를 구분하고 succeeded 할당 위치를 확인함.
+- **확인 / 테스트 결과**: client.py의 응답 추출 및 모델 생성 코드를 확인함. 위치 확인 요청으로 별도 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: 중첩 플래그를 읽는 로직은 현재 로컬 클라이언트에 없음. 원본 응답과 execution.result의 경로를 구분할 것.
+
+### [2026-12-08 17:13] | GPT
+- **작업 공간 / 브랜치**: acqsc-ax / main
+- **수행 내용**: 자격기준에서 succeeded=False 반환 후 자동 재호출 여부를 검토함.
+- **확인 / 테스트 결과**: 호출 반환부와 2차 검색 조건을 코드로 확인함. 동작 설명 요청으로 별도 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: 중첩 오류를 실패로 매핑해도 자동 재시도는 시작되지 않음.
+
+### [2026-12-08 17:16] | GPT
+- **작업 공간 / 브랜치**: acqsc-ax / main
+- **수행 내용**: qualification.py에 검색 결과 오류 판별을 추가하고 scenario_runtime.py에서 판별 후 같은 검색을 한 번 재호출하도록 구현함. test_mcp_function_handlers.py에 HTTP 모의 응답 회귀 테스트를 추가함.
+- **확인 / 테스트 결과**: 함수형 MCP, 응답 호환성, Langfuse 상태, 답변 실패 계약 관련 테스트 35건 통과. MockTransport로 POST 횟수, 재호출 인자, 최종 상태, 체크포인트 재사용을 확인함.
+- **다음 모델 전달사항**: 자격기준 1·2차 각 검색에서 succeeded=False 또는 중첩 불리언 isError=true이면 한 번 재시도함. NO_DATA 제외. 운영 MCP 호출은 미실행.
+
+### [2026-12-08 17:21] | Antigravity
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: 직전 GPT 작업(`app/mcp/scenarios/qualification.py`, `app/mcp/scenario_runtime.py`, `tests/test_mcp_function_handlers.py`)의 코드 변경분과 `app/mcp/client.py`, `app/graph.py`, `app/observability.py`, `app/error_mail.py` 연동 영향을 코드 리뷰함. 코드 수정은 수행하지 않음.
+- **확인 / 테스트 결과**: `python -m pytest tests/test_mcp_function_handlers.py tests/test_mcp_response_compatibility.py tests/test_mcp_langfuse_result_status.py tests/test_answer_failure_contract.py` 실행 결과 35건 통과 확인.
+- **다음 모델 전달사항**: ① `_qualification_search_error`가 `execution.result["content"]`(= `result.structuredContent.content`)만 조회하므로, 실제 운영 MCP 응답이 표준 MCP 형식(`result.content[0].text`와 `result.structuredContent`가 형제 키)이면 중첩 `isError`를 감지하지 못함 — 실제 운영 원본 응답 JSON 경로 확인 필수. ② 1회차 실패 후 2회차 성공 시에도 `client.py`에서 즉시 오류 메일 발송 및 Langfuse `FAILED` span 기록이 발생하며, 반대로 2회차 중첩 `isError` 최종 실패 시 `MCP 도구 호출` span은 `COMPLETED`로 남음. ③ `graph.py`가 `trace_callback`을 넘기지 않아 `MCP함수재시도` 트레이스가 운영 로그에 남지 않으므로 명시적 `logger.warning` 추가 권장. ④ 재시도 시 동일 `request_id` 재사용, `rp.py`(`databricks_hybrid_search`) 적용 여부 및 `content`/`text` 다중 요소 스키마도 함께 확인 필요.
+
+### [2026-12-08 17:41] | GPT
+- **작업 공간 / 브랜치**: acqsc-ax / main
+- **수행 내용**: 사용자 요청으로 자격기준 재시도 구현 및 테스트를 되돌림.
+- **확인 / 테스트 결과**: 대상 세 파일이 HEAD와 일치함을 확인했고 관련 테스트 34건 통과.
+- **다음 모델 전달사항**: 자격기준 검색은 재시도 추가 이전 상태임.
+
+### [2026-12-09 16:00] | Claude
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: `docs/handover/07_LOCAL_TO_INTERNAL_CODE_SYNC_AND_DEPLOY.md`를 새로 작성함. 로컬 핵심 로직 수정 → sasung 메일 전송 → 사내에서 VS Code Select for Compare 비교 → 사내 코드에 맞게 수정 → 환경변수·config 설정 후 `uvicorn main:app --reload` → `/tester` 테스트 → 개발계 배포 순서를 단계별로 정리함. 코드 변경 없음.
+- **확인 / 테스트 결과**: `main.py`, `app/config.py`(`Settings.from_env`, `DEFAULT_LANGFUSE_*` 상수, MCP_ID·토큰 검증), `app/api.py`의 `/tester`·`/health` 라우트, `.env.example`과 문서 내용이 맞는지 확인함. python-dotenv가 설치되어 있어 `--env-file`을 쓸 수 있음을 확인함. 문서 작업이라 pytest는 실행하지 않음.
+- **다음 모델 전달사항**: 메일 주소, 배포 방식·브랜치, 개발계 주소, Secret 관리 위치, 롤백 방법은 저장소에 정보가 없어 문서에 `【사내 확인】`으로 비워 둠. 사용자에게 받아 채워야 함. `README.md`의 handover 표에는 07을 아직 연결하지 않음.
+
+### [2026-12-09 16:06] | Claude
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: 사용자 정정에 따라 `docs/handover/07_LOCAL_TO_INTERNAL_CODE_SYNC_AND_DEPLOY.md`를 다시 정리함. (1) 상단과 1장에 "로컬 코드는 실제로 작동하는 코드가 아니다"를 명시함. (2) uvicorn 실행과 `/tester` 확인을 로컬 단계에서 빼고, 사내로 옮겨 코드를 수정한 뒤 하는 단계(6장)로 옮김. (3) 메일 이름을 sasung에서 samsung으로 고침. 사내에서 수정이 많이 필요한 것이 정상이라는 점과, 사내에서 추가로 고친 내용을 WORKLOG에 기록하는 절차도 넣음.
+- **확인 / 테스트 결과**: 문서에 "sasung" 표기가 남아 있지 않음을 확인함. 문서 작업이라 코드 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: 로컬 코드는 실행 검증본이 아니므로 "로컬에서 동작 확인 완료"로 기록하지 말 것. `【사내 확인】` 칸(samsung 메일 주소, 배포 방식·브랜치, 개발계 주소, Secret 위치, 롤백 방법)은 아직 비어 있음.
+
+### [2026-12-09 16:08] | Claude
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: 사용자 요청으로 `docs/handover/LOCAL_TO_INTERNAL_CODE_SYNC_AND_DEPLOY.md`(사용자가 07 번호를 빼고 이름을 바꾼 파일)에서 WORKLOG·AI 작업 방식 관련 내용을 지움. 2-1 작업 전, 2-4 제외 표의 WORKLOG·`.agent/`·`AGENTS.md`·`CLAUDE.md` 행, 7-3, 체크리스트, 실수 표를 "사내 수정분을 로컬 작업본에 맞춘다"는 중립 표현으로 바꿈.
+- **확인 / 테스트 결과**: 문서에 WORKLOG·AGENTS·CLAUDE·.agent 표기가 남지 않았음을 grep으로 확인함. 문서 작업이라 코드 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: WORKLOG 방식은 사용자 개인 방식이므로 인수인계 문서에 넣지 말 것. 인수자가 AI를 어떤 형태로 쓸지는 정해지지 않음.
+
+### [2026-12-09 16:17] | Claude
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: 사용자 요청으로 `docs/handover/LOCAL_TO_INTERNAL_CODE_SYNC_AND_DEPLOY.md`에서 pytest 관련 내용을 모두 지움(2-3 로컬 확인, 메일 양식의 tests 파일, 5-2 테스트 반영·pytest 실행, 7-1 체크 항목, 체크리스트). 6-2 환경변수 절은 "사내 인수인계 문서를 참조한다"로 바꾸고, 변수 예시·`.env`/`--env-file` 방법·변수별 주의 표와 실수 표의 MCP_ID·토큰·`.env` 행을 지움. 배포 표의 Secret 관리 위치도 사내 인수인계 문서 참조로 바꿈.
+- **확인 / 테스트 결과**: 문서에 pytest, tests/, env-file, MCP_ID, GENOS_ 표기가 남지 않았음을 grep으로 확인함. 문서 작업이라 코드 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: 사용자는 pytest를 쓰지 않으므로 인수인계 문서에 pytest 절차를 넣지 말 것. 사내 환경변수 상세는 사내 인수인계 문서에 있으므로 이 문서에는 참조만 둘 것.
+
+### [2026-12-09 16:19] | Claude
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: `docs/handover/LOCAL_TO_INTERNAL_CODE_SYNC_AND_DEPLOY.md` 2-1 작업 전 1번 항목 아래에 "인계 시점 상태" 경고를 추가함. 사내 수정분을 로컬에 매번 맞춰 두지 못해 현재 로컬 코드와 사내 코드가 같은 파일이라도 다를 수 있다는 점과, 작업 전에 사내본과 먼저 비교하라는 안내를 넣음.
+- **확인 / 테스트 결과**: 문서 작업이라 코드 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: 로컬 코드는 사내 최신본과 다를 수 있음. 로컬 코드를 사내 기준 코드로 가정하지 말 것.
+
+### [2026-12-09 16:26] | Claude
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: 사용자가 알려준 실제 config 수정 절차로 `docs/handover/LOCAL_TO_INTERNAL_CODE_SYNC_AND_DEPLOY.md`를 고침. 6-2에 "암호화 값이 아닌 실제 값을 넣는다(복호화 서버가 내부 주소)"를 추가함. 6-3을 사내 기준 두 곳의 수정으로 바꿈: `decrypt_key`(38라인)의 `notify_bootstrap_error` 주석 처리(개발계 메일이 실제로 발송되므로), `genos_mcp_url`(274·275라인)을 외부 주소로 변경. 테스트 후 원복하고 배포한다는 경고도 넣음. 내가 추측해서 넣었던 Langfuse 상수 내용은 지움. 6-4에 기동 시 복호화 오류는 무시해도 된다는 안내, 7-1·8장 체크리스트에 구체적인 원복 항목, 9장에 관련 실수 3건을 추가함.
+- **확인 / 테스트 결과**: 로컬 `app/config.py`에서 `decrypt_key`의 `notify_bootstrap_error`는 37라인, `genos_mcp_url`은 301~306라인으로 사내 줄 번호와 다름을 확인함. 그래서 문서에는 사내 기준 줄 번호와 함수 이름으로 찾으라는 안내를 같이 적음. 문서 작업이라 코드 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: 외부 MCP 주소 값은 사내 인수인계 문서 참조로만 적음. config 테스트용 수정은 배포 전 반드시 원복해야 함.
+
+### [2026-12-09 16:29] | Claude
+- **작업 공간 / 브랜치**: `C:\Users\user\Desktop\Project\acqsc-ax` / `main`
+- **수행 내용**: 사용자 요청으로 `docs/handover/LOCAL_TO_INTERNAL_CODE_SYNC_AND_DEPLOY.md`에서 `/health` 확인 내용을 모두 지움. 6-5 기동 확인 절을 삭제하고 기존 6-6 /tester 절을 6-5로 바꿈. 흐름 요약, 배포 표, 7-2 배포 후 절차, 체크리스트, 실수 표의 `/health` 표기와 6-6 참조도 함께 고침.
+- **확인 / 테스트 결과**: 문서에 health·6-6 표기가 남지 않았음을 grep으로 확인함. 문서 작업이라 코드 테스트는 실행하지 않음.
+- **다음 모델 전달사항**: 사용자는 `/health` 확인을 하지 않으므로 인수인계 문서에 넣지 말 것.

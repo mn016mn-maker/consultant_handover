@@ -1,0 +1,1379 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SC AX 에이전트 실행 진단</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6fa;
+      --panel: #ffffff;
+      --line: #dce2ea;
+      --text: #182230;
+      --muted: #667085;
+      --primary: #175cd3;
+      --primary-hover: #004eeb;
+      --success: #067647;
+      --success-bg: #ecfdf3;
+      --warning: #b54708;
+      --warning-bg: #fffaeb;
+      --danger: #b42318;
+      --danger-bg: #fef3f2;
+      --code-bg: #101828;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family:
+        Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+    }
+
+    main {
+      width: min(1560px, calc(100% - 32px));
+      margin: 32px auto 64px;
+    }
+
+    header {
+      margin-bottom: 22px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 4vw, 34px);
+      letter-spacing: -0.04em;
+    }
+
+    h2 {
+      margin: 0 0 18px;
+      font-size: 18px;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(340px, 0.72fr) minmax(620px, 1.28fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      box-shadow: 0 4px 18px rgba(16, 24, 40, 0.05);
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid #cfd6df;
+      border-radius: 9px;
+      background: #fff;
+      color: var(--text);
+      font: inherit;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input,
+    select {
+      height: 44px;
+      padding: 0 12px;
+    }
+
+    textarea {
+      min-height: 132px;
+      padding: 12px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(23, 92, 211, 0.12);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    button {
+      min-height: 42px;
+      padding: 0 17px;
+      border: 0;
+      border-radius: 9px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    button:disabled {
+      cursor: wait;
+      opacity: 0.55;
+    }
+
+    .primary {
+      flex: 1;
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .secondary {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: #344054;
+    }
+
+    .approve {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 0;
+    }
+
+    .chip {
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: #eef4ff;
+      color: #3538cd;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .result-empty {
+      min-height: 180px;
+      display: grid;
+      place-items: center;
+      border: 1px dashed var(--line);
+      border-radius: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .status {
+      display: inline-flex;
+      margin-bottom: 16px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .status.pass {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+
+    .status.input-required {
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
+
+    .status.exception,
+    .status.error {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: 132px minmax(0, 1fr);
+      gap: 10px 14px;
+      margin: 0;
+    }
+
+    dt {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .hitl {
+      margin-top: 20px;
+      padding: 16px;
+      border: 1px solid #fedf89;
+      border-radius: 12px;
+      background: var(--warning-bg);
+    }
+
+    .subagent {
+      margin-top: 20px;
+      padding: 16px;
+      border: 1px solid #b2ddff;
+      border-radius: 12px;
+      background: #eff8ff;
+    }
+
+    .mcp-result {
+      margin-top: 20px;
+      padding: 16px;
+      border: 1px solid #abefc6;
+      border-radius: 12px;
+      background: #ecfdf3;
+    }
+
+    .mcp-result strong {
+      display: block;
+      margin-bottom: 10px;
+      color: var(--success);
+    }
+
+    .subagent strong {
+      display: block;
+      margin-bottom: 12px;
+      color: #175cd3;
+    }
+
+    .hitl strong {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--warning);
+    }
+
+    .hitl p {
+      color: #7a2e0e;
+    }
+
+    .hitl .actions {
+      margin-top: 14px;
+    }
+
+    details {
+      margin-top: 18px;
+    }
+
+    summary {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    pre {
+      max-height: 360px;
+      margin: 10px 0 0;
+      padding: 14px;
+      overflow: auto;
+      border-radius: 10px;
+      background: var(--code-bg);
+      color: #d0d5dd;
+      font: 12px/1.55 Consolas, Monaco, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .error-message {
+      color: var(--danger);
+      line-height: 1.6;
+    }
+
+    .stream-answer {
+      min-height: 84px;
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px solid #abefc6;
+      border-radius: 10px;
+      background: #f6fef9;
+      color: var(--text);
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+
+    .message-renderables {
+      display: grid;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .recommended-questions {
+      margin-top: 16px;
+      padding: 14px;
+      border: 1px solid #b2ddff;
+      border-radius: 12px;
+      background: #eff8ff;
+    }
+
+    .recommended-questions h4 {
+      margin: 0 0 10px;
+      color: #175cd3;
+      font-size: 14px;
+    }
+
+    .recommended-question-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .recommended-question {
+      min-height: 36px;
+      padding: 7px 11px;
+      border: 1px solid #84caff;
+      background: #fff;
+      color: #175cd3;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    .recommended-question:hover:not(:disabled) {
+      background: #d1e9ff;
+    }
+
+    .renderable-card {
+      padding: 12px;
+      overflow-x: auto;
+      border: 1px solid #d0d5dd;
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    .renderable-card h4 {
+      margin: 0 0 10px;
+    }
+
+    .agent-result-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .agent-result-table th,
+    .agent-result-table td {
+      padding: 10px 12px;
+      border: 1px solid #d0d5dd;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .agent-result-table th {
+      background: #f2f4f7;
+      font-weight: 700;
+    }
+
+    .stream-events {
+      max-height: 260px;
+    }
+
+    .trace-dashboard {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin: 18px 0 12px;
+    }
+
+    .trace-metric {
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    .trace-metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .trace-metric strong {
+      display: block;
+      margin-top: 3px;
+      font-size: 17px;
+    }
+
+    .trace-timeline {
+      display: grid;
+      gap: 9px;
+      max-height: 720px;
+      margin-top: 12px;
+      padding-right: 4px;
+      overflow-y: auto;
+    }
+
+    .trace-stage {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-left: 5px solid #98a2b3;
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    .trace-stage.completed { border-left-color: var(--success); }
+    .trace-stage.started { border-left-color: var(--primary); }
+    .trace-stage.failed,
+    .trace-stage.stopped {
+      border-color: #fecdca;
+      border-left-color: var(--danger);
+      background: var(--danger-bg);
+    }
+
+    .trace-stage-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .trace-stage-title {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.45;
+    }
+
+    .trace-stage-meta {
+      margin-top: 5px;
+      color: var(--muted);
+      font: 11px/1.5 Consolas, Monaco, monospace;
+      overflow-wrap: anywhere;
+    }
+
+    .trace-phase {
+      flex: 0 0 auto;
+      padding: 4px 7px;
+      border-radius: 999px;
+      background: #eef4ff;
+      color: #3538cd;
+      font-size: 10px;
+      font-weight: 900;
+    }
+
+    .trace-stage.failed .trace-phase,
+    .trace-stage.stopped .trace-phase {
+      background: #fee4e2;
+      color: var(--danger);
+    }
+
+    .trace-error {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--danger);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .trace-hint {
+      margin-top: 9px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: #eff8ff;
+      color: #1849a9;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .state-inspector {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .state-card {
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #b2ddff;
+      border-radius: 10px;
+      background: #f5faff;
+    }
+
+    .state-card h4 {
+      margin: 0 0 8px;
+      color: #1849a9;
+      font-size: 13px;
+    }
+
+    .state-card p {
+      color: #344054;
+      font-size: 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .state-card.full {
+      grid-column: 1 / -1;
+    }
+
+    .state-flow-row {
+      margin-top: 8px;
+      padding: 9px;
+      border-left: 4px solid #2e90fa;
+      border-radius: 7px;
+      background: #fff;
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    .state-flow-row strong {
+      color: #175cd3;
+    }
+
+    .log-console { max-height:560px; overflow:auto; background:#101828; color:#e4e7ec; padding:12px; border-radius:10px; font:12px/1.6 Consolas,monospace; }
+    .log-row { padding:14px 4px; border-bottom:1px solid #344054; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .log-row.warning { color:#fec84b; }
+    .log-row.error, .log-row.critical { color:#fda29b; }
+    .phase-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0; }
+    .phase-card { padding:16px; border:1px solid var(--line); border-radius:12px; min-width:0; }
+    .phase-card.running { border-color:var(--primary); background:#f5faff; }
+    .phase-card.failed, .phase-card.blocked { border-color:#fda29b; background:var(--danger-bg); }
+    .phase-head { display:flex; gap:10px; justify-content:space-between; align-items:flex-start; }
+    .phase-head h3 { font-size:14px; margin:0 0 6px; }
+    .phase-badge { font-size:11px; white-space:nowrap; border-radius:5px; padding:3px 7px; background:#eef2f6; }
+    .phase-description { font-size:12px; line-height:1.6; }
+    .phase-card pre { font-size:11px; max-height:260px; }
+    .phase-summary { margin:10px 0; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .diagnostic-note { margin:14px 0; padding:12px; background:#f5faff; border-radius:8px; font-size:12px; }
+    .diagnostic-controls { display:flex; gap:10px; align-items:center; margin:14px 0; }
+    .diagnostic-controls input { width:auto; }
+    .diagnostic-controls label { margin:0; font-size:13px; }
+    .trace-stage, dd, .panel { min-width:0; overflow-wrap:anywhere; }
+    @media (max-width: 1120px) { .layout { grid-template-columns:1fr; } }
+    @media (max-width: 620px) { .phase-grid { grid-template-columns:1fr; } main {width:calc(100% - 20px);} .panel {padding:16px;} }
+    @media (max-width: 780px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .row {
+        grid-template-columns: 1fr;
+      }
+
+      .trace-dashboard {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .state-inspector {
+        grid-template-columns: 1fr;
+      }
+
+      .state-card.full {
+        grid-column: auto;
+      }
+
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>SC AX 에이전트 실행 진단</h1>
+      <p>
+        답변과 action, 현재 요청의 서버 로그를
+        한 요청 안에서 추적합니다.
+      </p>
+      <div class="meta" id="metadata"></div>
+    </header>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>테스트 요청</h2>
+        <form id="chat-form">
+          <div class="field">
+            <label for="access-token">X-Genos-Access-Token</label>
+            <input id="access-token" type="password" value="test" autocomplete="off" required>
+            <small>
+              헤더에 전달할 Access Token 원문을 입력하세요.
+            </small>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label for="employee-id">사원번호</label>
+              <input id="employee-id" value="K3003980" required>
+              <small>
+                K + 숫자 7자리 예시는 유치조직구분코드 12로 변환됩니다.
+              </small>
+            </div>
+            <div class="field">
+              <label for="session-id">Session ID</label>
+              <input id="session-id" value="intent-test-001" required>
+              <small>
+                X-Genos-Session-Id 헤더로 전달되며 서버는 값을 생성하지 않습니다.
+              </small>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="field">
+              <label for="dept-code">부서코드</label>
+              <input id="dept-code" value="D001">
+            </div>
+            <div class="field">
+              <label for="dept-name">부서명</label>
+              <input id="dept-name" value="테스트부서">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="endpoint">서비스 별칭</label>
+            <input id="endpoint" value="acqsc" required>
+          </div>
+
+          <div class="field">
+            <label for="agent-code">프론트 선택 에이전트</label>
+            <select id="agent-code">
+              <option value="">에이전트 코드 불러오는 중...</option>
+            </select>
+            <small>
+              멀티턴 이력은 같은 사원번호·대화 ID·에이전트 코드끼리만 연결됩니다.
+            </small>
+          </div>
+
+          <div class="field">
+            <label for="message">사용자 질문</label>
+            <textarea
+              id="message"
+              placeholder="예: RP 상품의 가입 조건을 알려줘"
+              required
+            ></textarea>
+          </div>
+
+          <div class="diagnostic-controls">
+            <input type="checkbox" id="debug-enabled" checked>
+            <label for="debug-enabled">현재 요청의 서버 로그 보기</label>
+          </div>
+          <small>기존 logger 로그를 표시하며 민감정보 보호 정책은 유지합니다.</small>
+          <div class="actions">
+            <button class="primary" id="submit-button" type="submit">
+              스트리밍 실행
+            </button>
+            <button class="secondary" id="reset-button" type="button">
+              초기화
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>실시간 응답 · 백엔드 실행 추적</h2>
+        <div id="result">
+          <div class="result-empty">
+            왼쪽에 질문을 입력하고<br>스트리밍 실행 버튼을 누르세요.
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    // 페이지를 FastAPI의 /tester에서 열면 같은 origin의 API를 호출하므로
+    // 별도의 CORS 설정이나 API 주소 입력이 필요 없다.
+    const TESTER_BOOTSTRAP = __SC_AX_TESTER_BOOTSTRAP__;
+    const form = document.querySelector("#chat-form");
+    const accessTokenInput = document.querySelector("#access-token");
+    const employeeInput = document.querySelector("#employee-id");
+    const deptCodeInput = document.querySelector("#dept-code");
+    const deptNameInput = document.querySelector("#dept-name");
+    const sessionInput = document.querySelector("#session-id");
+    const endpointInput = document.querySelector("#endpoint");
+    const agentSelect = document.querySelector("#agent-code");
+    const messageInput = document.querySelector("#message");
+    const submitButton = document.querySelector("#submit-button");
+    const resetButton = document.querySelector("#reset-button");
+    const resultBox = document.querySelector("#result");
+    const metadataBox = document.querySelector("#metadata");
+    let waitingThreadId = null;
+    let lastAction = null;
+    let pendingMessageThreadId = null;
+    let streamState = null;
+
+    // 간결한 SSE에는 내부 분류 메타데이터를 넣지 않는다. 목업에서는 수신한
+    // 이벤트가 어느 코드에서 만들어졌는지 아래 표로 표시하고, 마스터 분류부터
+    // MCP 결과까지의 상세 실행은 같은 request_id가 붙은 서버 로그로 확인한다.
+    const EVENT_CODE_LOCATIONS = {
+      http: "브라우저 fetch() → POST /chat 응답 헤더",
+      log: "Tester 전용 /tester/chat 요청별 logger 로그",
+      trace: "구버전 상세 trace 이벤트",
+      request_id: "app/api.py → create_app.stream_chat() → event_stream()",
+      session_id: "app/api.py → create_app.stream_chat() → event_stream()",
+      thread_id: "app/api.py → create_app.stream_chat() → event_stream()",
+      agent_code: "app/api.py → create_app.stream_chat() → event_stream()",
+      intent: "app/api.py → 분류된 업무 의도 (화면 전환 확정과 구분)",
+      token_usage: "app/api.py → 요청 전체 LLM 입력·출력 토큰 합계",
+      token: "app/answers.py → DefaultAnswerService 또는 _stream_fixed()",
+      recommendedQuestions: "app/recommended_questions.py → RecommendedQuestionRegistry.for_subagent()",
+      action: "app/streaming.py → build_action_event()",
+      duration: "app/api.py → create_app.stream_chat() → event_stream()",
+      end: "app/api.py → create_app.stream_chat() → event_stream()",
+      error: "app/api.py → create_app.stream_chat() → event_stream()",
+    };
+
+    const BACKEND_PIPELINE = [
+      "요청: models.py 검증 → api.py 헤더·직원 정보·INPUT 가드레일",
+      "이력: graph.py _load_history — 프론트 선택 에이전트 범위, 미선택이면 이력 없음",
+      "보정: classifier.py — 한국 현재 시각 + user/assistant 이력, 최신 목적과 기간 복원",
+      "분류: classifier.py → AGENT / EMPTY_QUERY / OUT_OF_SCOPE / ACKNOWLEDGEMENT",
+      "진행: graph.py — SWITCH_AGENT 확인 또는 기존 HITL 재개, 예외는 고정답변",
+      "시나리오: subagents/router.py — detail·파라미터 추출, 명시 월 보완",
+      "도구: mcp/scenarios/*.py — call / paginate / combine_results",
+      "MCP: mcp/client.py — 전송 성공과 업무 outcome·1001(NO_DATA) 구분",
+      "답변: answers.py 및 시나리오 output/answer — 정제·고정 안내·LLM·문서 답변",
+      "출력: api.py — 조회형 전체 / RAG 청크별 가드레일, token·action·추천질문",
+      "완료: Redis 이력·HITL, duration·token_usage·end([DONE])",
+      "요청별 logger 로그는 /tester/chat에서만 전송. 일반 /chat SSE 계약은 유지",
+    ];
+    let renderPending = false;
+    function scheduleRender() {
+      if (renderPending) return;
+      renderPending = true;
+      requestAnimationFrame(() => {renderPending = false; renderStreamState();});
+    }
+    function renderLogs(logs) {
+      if (!logs.length) return `<div class="diagnostic-note">${streamState.debugEnabled
+        ? "현재 요청의 logger 로그 수신 대기 중입니다. 서버 로그 레벨·필터에 따라 표시되는 내용이 달라집니다."
+        : "로그 수신을 끈 상태입니다. 답변과 action은 정상 처리됩니다."}</div>`;
+      return `<div class="log-console" id="request-logs" role="log" aria-label="현재 요청 서버 로그">${logs.map(row=>{
+        const level = String(row.level ?? "INFO");
+        return `<div class="log-row ${["ERROR","CRITICAL","WARNING"].includes(level)?level.toLowerCase():""}">${escapeHtml(row.message ?? "")}</div>`;
+      }).join("")}</div>`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatJson(value) {
+      return escapeHtml(JSON.stringify(value, null, 2));
+    }
+
+    function renderMessageRenderables(renderables) {
+      if (!Array.isArray(renderables) || !renderables.length) return "";
+
+      const cards = renderables.map((item) => {
+        if (item?.type === "table") {
+          return renderTableRenderable(item);
+        }
+        return `
+          <article class="renderable-card">
+            ${item?.title ? `<h4>${escapeHtml(item.title)}</h4>` : ""}
+            <p><strong>${escapeHtml(item?.type ?? "unknown")}</strong>
+              / ${escapeHtml(item?.format ?? "unknown")}</p>
+            <pre>${formatJson(item?.data ?? item?.content ?? null)}</pre>
+          </article>
+        `;
+      }).join("");
+      return `<section class="message-renderables">${cards}</section>`;
+    }
+
+    function renderTableRenderable(item) {
+      const columns = Array.isArray(item?.data?.columns)
+        ? item.data.columns
+        : [];
+      const rows = Array.isArray(item?.data?.rows)
+        ? item.data.rows
+        : [];
+      if (!columns.length) {
+        return `
+          <article class="renderable-card">
+            ${item?.title ? `<h4>${escapeHtml(item.title)}</h4>` : ""}
+            <pre>${escapeHtml(item?.content ?? "테이블 데이터가 없습니다.")}</pre>
+          </article>
+        `;
+      }
+
+      const header = columns
+        .map((column) => `<th>${escapeHtml(column)}</th>`)
+        .join("");
+      const body = rows.map((row) => {
+        const values = Array.isArray(row) ? row : [];
+        return `<tr>${columns.map((_, index) =>
+          `<td>${escapeHtml(values[index] ?? "")}</td>`
+        ).join("")}</tr>`;
+      }).join("");
+      return `
+        <article class="renderable-card">
+          ${item?.title ? `<h4>${escapeHtml(item.title)}</h4>` : ""}
+          <table class="agent-result-table">
+            <thead><tr>${header}</tr></thead>
+            <tbody>${body || `<tr><td colspan="${columns.length}">조회된 데이터가 없습니다.</td></tr>`}</tbody>
+          </table>
+        </article>
+      `;
+    }
+
+    function renderAnswer(text) {
+      const lines = String(text || "답변 token 수신 대기 중...").split("\n");
+      const cells = line => line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(x=>x.trim().replaceAll("\\|", "|"));
+      const output = [];
+      for (let i=0; i<lines.length; i++) {
+        const header = cells(lines[i]);
+        const separator = i+1 < lines.length ? cells(lines[i+1]) : [];
+        if (header.length > 1 && separator.length === header.length && separator.every(x=>/^:?-{3,}:?$/.test(x))) {
+          const rows=[]; i+=1;
+          while (i+1<lines.length && lines[i+1].includes("|") && cells(lines[i+1]).length===header.length) rows.push(cells(lines[++i]));
+          output.push(`<div style="overflow-x:auto"><table class="agent-result-table"><thead><tr>${header.map(x=>`<th>${escapeHtml(x)}</th>`).join("")}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(x=>`<td>${escapeHtml(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+        } else output.push(escapeHtml(lines[i]) + "\n");
+      }
+      return output.join("");
+    }
+
+    function renderRecommendedQuestions(items) {
+      if (!Array.isArray(items) || !items.length) return "";
+      const buttons = items.map((item, index) => `
+        <button
+          class="recommended-question"
+          type="button"
+          data-recommended-question-index="${index}"
+          title="${escapeHtml(item?.detailScenarioCode ?? "")}">
+          ${escapeHtml(item?.question ?? "")}
+        </button>
+      `).join("");
+      return `
+        <section class="recommended-questions">
+          <h4>추천 질문</h4>
+          <div class="recommended-question-list">${buttons}</div>
+        </section>
+      `;
+    }
+
+    function setLoading(isLoading, label = "처리 중...") {
+      submitButton.disabled = isLoading;
+      resetButton.disabled = isLoading;
+      agentSelect.disabled = isLoading;
+      document.querySelector("#debug-enabled").disabled = isLoading;
+      submitButton.textContent = isLoading ? label : "스트리밍 실행";
+    }
+
+    async function requestStream(path, body, onEvent) {
+      const rawToken = accessTokenInput.value.trim();
+      const sessionId = sessionInput.value.trim();
+      const { session_id: _ignoredSessionId, access_token: _ignoredAccessToken,
+        ...headerOnlyBody } = body;
+      const response = await fetch(path, {
+        method: "POST",
+        headers: {
+          "X-Genos-Access-Token": rawToken,
+          "X-Genos-Session-Id": sessionId,
+          "X-Request-Id": crypto.randomUUID(),
+          "Content-Type": "application/json",
+          "Accept": "text/event-stream",
+          ...(streamState?.debugEnabled ? {"X-Debug-Trace": "true"} : {}),
+        },
+        body: JSON.stringify(headerOnlyBody),
+      });
+      onEvent({
+        event: "http",
+        data: {
+          status: response.status,
+          statusText: response.statusText,
+          contentType: response.headers.get("content-type"),
+          requestUrl: response.url,
+          requestId: response.headers.get("x-request-id"),
+        },
+      });
+      if (!response.ok) {
+        const raw = await response.text();
+        let payload;
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          payload = { message: raw || `HTTP ${response.status}` };
+        }
+        // SSE 전 HTTP 오류로 끝나도 서버에 누적된 앞단계 로그는 먼저 표시한다.
+        if (Array.isArray(payload?.tester_logs)) {
+          for (const log of payload.tester_logs) onEvent({event: "log", data: log});
+        }
+        const error = new Error(`HTTP ${response.status}`);
+        error.status = response.status;
+        error.payload = payload;
+        throw error;
+      }
+      if (!response.body) {
+        throw new Error("브라우저가 스트리밍 응답 본문을 제공하지 않았습니다.");
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      while (true) {
+        const {value, done} = await reader.read();
+        buffer += decoder.decode(value ?? new Uint8Array(), {stream: !done});
+        const blocks = buffer.split(/\r?\n\r?\n/);
+        buffer = blocks.pop() ?? "";
+        for (const block of blocks) {
+          const data = block
+            .split(/\r?\n/)
+            .filter((line) => line.startsWith("data:"))
+            .map((line) => line.slice(5).trimStart())
+            .join("\n");
+          if (!data) continue;
+          onEvent(JSON.parse(data));
+        }
+        if (done) break;
+      }
+      if (buffer.trim()) {
+        const data = buffer.replace(/^data:\s*/, "").trim();
+        if (data) onEvent(JSON.parse(data));
+      }
+    }
+
+    function initializeStreamState(requestPayload = null) {
+      streamState = {
+        debugEnabled: document.querySelector("#debug-enabled").checked,
+        finished: false,
+        tokenUsage: null,
+        intent: null,
+        endData: null,
+        requestId: null,
+        sessionId: sessionInput.value.trim(),
+        threadId: null,
+        agentCode: requestPayload?.agent_code ?? null,
+        answer: "",
+        status: "STREAMING",
+        duration: null,
+        recommendedQuestions: [],
+        messages: [],
+        action: null,
+        requestPayload,
+        http: null,
+        traces: [],
+        logs: [],
+        omittedLogs: 0,
+        currentCodeLocation: "요청 전",
+        executionTrace: [],
+        events: [],
+        error: null,
+      };
+      lastAction = null;
+      renderStreamState();
+    }
+
+    function handleStreamEvent(envelope) {
+      if (!streamState) initializeStreamState();
+      streamState.events.push(envelope);
+      const {event, data} = envelope;
+      const traceSource = data?.source;
+      streamState.currentCodeLocation = event === "trace"
+        ? `${traceSource?.file ?? "알 수 없는 파일"}${
+            traceSource?.line ? `:${traceSource.line}` : ""
+          } → ${traceSource?.function ?? "알 수 없는 함수"}`
+        : EVENT_CODE_LOCATIONS[event] ?? "알 수 없는 이벤트 위치";
+      streamState.executionTrace.push({
+        order: streamState.executionTrace.length + 1,
+        event,
+        code: streamState.currentCodeLocation,
+      });
+      if (event === "http") {streamState.http = data; if(data?.requestId) streamState.requestId = data.requestId;}
+      if (event === "intent") streamState.intent = data?.intent ?? data;
+      if (event === "token_usage") streamState.tokenUsage = data;
+      if (event === "log") {
+        streamState.logs.push(data ?? {});
+        if (streamState.logs.length > 5000) {streamState.logs.shift(); streamState.omittedLogs++;}
+      }
+      if (event === "trace") {
+        streamState.traces.push(data ?? {});
+        if (data?.stageCode === "SSE_RESPONSE_COMPLETED") streamState.finalStatus = data?.details?.status;
+      }
+      if (event === "request_id") streamState.requestId = data;
+      if (event === "session_id") streamState.sessionId = data;
+      if (event === "thread_id") streamState.threadId = data;
+      if (event === "agent_code") {
+        streamState.agentCode = data;
+        if (typeof data === "string") agentSelect.value = data;
+      }
+      if (event === "messages") streamState.messages = data ?? [];
+      if (event === "token") streamState.answer += typeof data === "string" ? data : "";
+      if (event === "recommendedQuestions") {
+        streamState.recommendedQuestions = Array.isArray(data) ? data : [];
+      }
+      if (event === "action") {
+        // 운영 SSE는 입력칸별 action object의 배열을 보낸다. 이전 단일 object
+        // 응답도 개발 목업에서 확인할 수 있도록 배열로 정규화한다.
+        streamState.action = Array.isArray(data) ? data : (data?.inputs?.length
+          ? data.inputs.map(input => ({...data, ...input})) : [data]);
+        streamState.status = "INPUT_REQUIRED";
+        waitingThreadId = streamState.action[0]?.thread_id ?? streamState.threadId ?? null;
+        lastAction = streamState.action;
+        if (streamState.action[0]?.inputMode === "message") {
+          pendingMessageThreadId = waitingThreadId;
+          waitingThreadId = null;
+          lastAction = null;
+        }
+      }
+      if (event === "duration") streamState.duration = data;
+      if (event === "end") {
+        streamState.finished = true;
+        streamState.endData = data;
+        const legacy = data && typeof data === "object" ? data : {};
+        streamState.status = streamState.error ? "ERROR"
+          : streamState.action?.length || pendingMessageThreadId ? "INPUT_REQUIRED"
+          : legacy.status ?? streamState.finalStatus ?? "COMPLETED";
+        const pending = legacy.hitl_pending ?? Boolean(streamState.action?.length || pendingMessageThreadId);
+        if (!pending) { waitingThreadId = null; pendingMessageThreadId = null; lastAction = null; streamState.action = null; }
+      }
+      if (event === "error") {
+        streamState.error = data;
+        streamState.status = "ERROR";
+      }
+      scheduleRender();
+    }
+
+    function renderStreamState() {
+      if (!streamState) return;
+      const statusClass = streamState.status.toLowerCase().replaceAll("_", "-");
+      const assistantMessage = [...(streamState.messages ?? [])]
+        .reverse()
+        .find((message) => message?.role === "assistant");
+      const renderables = assistantMessage?.metadata?.renderables ?? [];
+      const metadataRecommendedQuestions =
+        assistantMessage?.metadata?.recommendedQuestions;
+      const recommendedQuestions = streamState.recommendedQuestions.length
+        ? streamState.recommendedQuestions
+        : Array.isArray(metadataRecommendedQuestions)
+          ? metadataRecommendedQuestions
+          : [];
+      streamState.recommendedQuestions = recommendedQuestions;
+      let html = `
+        <span class="status ${escapeHtml(statusClass)}">${escapeHtml(streamState.status)}</span>
+        <dl>
+          <dt>Request ID</dt><dd>${escapeHtml(streamState.requestId ?? "수신 중")}</dd>
+          <dt>Session ID</dt><dd>${escapeHtml(streamState.sessionId)}</dd>
+          <dt>Thread ID</dt><dd>${escapeHtml(streamState.threadId ?? "수신 대기")}</dd>
+          <dt>분류 의도</dt><dd>${escapeHtml(streamState.intent ?? "미수신")}</dd>
+          <dt>LLM 토큰</dt><dd>입력 ${escapeHtml(streamState.tokenUsage?.input_tokens ?? "미수신")} / 출력 ${escapeHtml(streamState.tokenUsage?.output_tokens ?? "미수신")}</dd>
+          <dt>Agent Code</dt><dd>${escapeHtml(streamState.agentCode ?? "미선택 / 예외 분류 가능")}</dd>
+          <dt>현재 코드 위치</dt><dd>${escapeHtml(streamState.currentCodeLocation)}</dd>
+          <dt>소요 시간</dt><dd>${escapeHtml(
+            streamState.duration?.seconds !== undefined
+              ? `${Number(streamState.duration.seconds).toFixed(3)}초`
+              : "처리 중",
+          )}</dd>
+          <dt>HTTP 응답</dt><dd>${escapeHtml(
+            streamState.http
+              ? `${streamState.http.status} · ${streamState.http.contentType ?? "-"}`
+              : "응답 대기 중",
+          )}</dd>
+        </dl>
+        <details data-view-key="request">
+          <summary>실제 요청 본문 (인증·세션·request_id는 헤더 전달)</summary>
+          <pre>${formatJson(streamState.requestPayload)}</pre>
+        </details>
+        <div class="stream-answer">${renderAnswer(streamState.answer)}</div>
+        ${renderMessageRenderables(renderables)}
+        ${renderRecommendedQuestions(recommendedQuestions)}
+      `;
+
+      if (streamState.action) {
+        const messageInputMode = streamState.action[0]?.inputMode === "message";
+        const orderedActionInputs = [...streamState.action].sort(
+          (left, right) => Number(left?.order ?? Number.MAX_SAFE_INTEGER)
+            - Number(right?.order ?? Number.MAX_SAFE_INTEGER),
+        );
+        const actionInputs = orderedActionInputs.map(
+          (input, index) => {
+            const orderAttribute = input.order != null
+              ? `data-action-order="${Number(input.order)}"`
+              : "";
+            if (input.type === "hidden") {
+              return `<input
+                id="hitl-input-${index}"
+                data-action-code="${escapeHtml(input.inputCode ?? input.code)}"
+                ${orderAttribute}
+                type="hidden"
+                value="${escapeHtml(input.expectedValue ?? "OK")}">
+              `;
+            }
+            if (input.type === "choice") {
+              const options = (input.allowedValues ?? []).map(
+                (value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`,
+              ).join("");
+              return `
+                <label for="hitl-input-${index}">${escapeHtml(input.label ?? input.code)}</label>
+                <select
+                  id="hitl-input-${index}"
+                  data-action-code="${escapeHtml(input.inputCode ?? input.code)}"
+                  ${orderAttribute}
+                  ${input.required ? "required" : ""}>
+                  <option value="">선택해 주세요</option>
+                  ${options}
+                </select>`;
+            }
+            return `
+              <label for="hitl-input-${index}">${escapeHtml(input.label ?? input.code)}</label>
+              <input
+                id="hitl-input-${index}"
+                data-action-code="${escapeHtml(input.inputCode ?? input.code)}"
+                ${orderAttribute}
+                type="${escapeHtml(input.type ?? "text")}"
+                ${input.required ? "required" : ""}
+                ${input.pattern ? `pattern="${escapeHtml(input.pattern)}"` : ""}
+                ${input.minLength ? `minlength="${Number(input.minLength)}"` : ""}
+                ${input.maxLength ? `maxlength="${Number(input.maxLength)}"` : ""}
+                ${input.sensitive ? 'autocomplete="off"' : ""}
+                placeholder="${escapeHtml(input.label ?? "값을 입력하세요")}">
+            `;
+          },
+        ).join("");
+        const actionErrors = streamState.action
+          .map((item) => item?.error)
+          .filter((value, index, values) => value && values.indexOf(value) === index);
+        html += `
+          <div class="hitl">
+            <strong>${escapeHtml(streamState.action[0]?.code)}</strong>
+            <p>${escapeHtml(streamState.action[0]?.message)}</p>
+            ${messageInputMode ? "<p>아래 질문 입력창에 주소를 입력해 주세요.</p>" : actionInputs}
+            ${
+              actionErrors.length
+                ? `<p class="error-message">${escapeHtml(actionErrors.join(", "))}</p>`
+                : ""
+            }
+            <details><summary>action 입력 규격 보기</summary><pre>${formatJson(streamState.action)}</pre></details>
+            ${messageInputMode ? "" : '<div class="actions"><button class="approve" id="approve-button" type="button">사용자 입력 전송</button></div>'}
+          </div>`;
+      }
+      if (streamState.error) {
+        html += `<p class="error-message"><strong>${escapeHtml(
+          streamState.error.code ?? "ERROR",
+        )}</strong> · ${escapeHtml(streamState.error.message)}</p>`;
+      }
+      html += `
+        <section aria-label="요청별 서버 로그"><h2 style="margin-top:24px">서버 로그 · ${streamState.logs.length}개</h2>
+          <p class="diagnostic-note">현재 요청의 서버 로그 포맷터 출력 그대로 표시합니다. 시간·구분자·줄바꿈·로그 위치를 재구성하지 않습니다. Langfuse와 별개이며 기존 로그 레벨·필터·민감정보 보호 정책을 따릅니다.${streamState.omittedLogs ? ` 화면 보관 한도를 넘어 이전 ${streamState.omittedLogs}개 로그는 생략했습니다.` : ""}</p>
+          ${renderLogs(streamState.logs)}
+        </section>
+        <details>
+          <summary>전체 백엔드 수정 지점 지도</summary>
+          <pre>${escapeHtml(BACKEND_PIPELINE.join("\n"))}</pre>
+        </details>
+        <details>
+          <summary>SSE 이벤트 → 생성 코드 위치 순서</summary>
+          <pre>${formatJson(streamState.executionTrace)}</pre>
+        </details>`;
+      html += `<details><summary>수신한 SSE 이벤트 전체 보기</summary><pre class="stream-events">${formatJson(streamState.events)}</pre></details>`;
+      const openViews = new Map([...resultBox.querySelectorAll("details[data-view-key]")].map(el=>[el.dataset.viewKey,el.open]));
+      const drafts = new Map([...resultBox.querySelectorAll("[data-action-code]")].map(el=>[el.id,el.value]));
+      const oldLogs = document.querySelector("#request-logs");
+      const logScroll = oldLogs?.scrollTop ?? 0;
+      const followLogs = !oldLogs || oldLogs.scrollHeight - oldLogs.scrollTop - oldLogs.clientHeight < 32;
+      resultBox.innerHTML = html;
+      const newLogs = document.querySelector("#request-logs");
+      if (newLogs) newLogs.scrollTop = followLogs ? newLogs.scrollHeight : logScroll;
+      resultBox.querySelectorAll("details[data-view-key]").forEach(el=>{if(openViews.has(el.dataset.viewKey)) el.open=openViews.get(el.dataset.viewKey);});
+      resultBox.querySelectorAll("[data-action-code]").forEach(el=>{if(drafts.has(el.id)) el.value=drafts.get(el.id);});
+      messageInput.disabled = Boolean(waitingThreadId && lastAction);
+      document.querySelector("#approve-button")?.addEventListener("click", approveHitl);
+      document.querySelectorAll("[data-recommended-question-index]")
+        .forEach((button) => {
+          button.addEventListener("click", () => {
+            if (submitButton.disabled) return;
+            const index = Number(button.dataset.recommendedQuestionIndex);
+            const item = streamState?.recommendedQuestions?.[index];
+            const message = item?.question;
+            if (typeof message !== "string" || !message.trim()) return;
+            messageInput.value = message;
+            messageInput.focus();
+            form.requestSubmit();
+          });
+        });
+    }
+
+    function loadMetadata() {
+      const metadata = TESTER_BOOTSTRAP;
+      agentSelect.innerHTML = [
+        '<option value="">선택하지 않음 (마스터 분류 후 전환 확인)</option>',
+        ...metadata.agent_codes.map(
+          (code) => `<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`,
+        ),
+      ].join("");
+      metadataBox.innerHTML = [
+        `프롬프트 ${metadata.prompt_version}`,
+        `이력 ${metadata.chat_history_store}`,
+        `HITL ${metadata.hitl_state_store}`,
+        `MCP ${metadata.mcp_backend}`,
+        `Langfuse ${metadata.langfuse?.enabled ? "활성" : "비활성"} · 로그 보기와 별개`,
+        `서브에이전트 ${
+          metadata.subagent_codes.length
+            ? metadata.subagent_codes.join(", ")
+            : "없음"
+        }`,
+      ]
+        .map((text) => `<span class="chip">${escapeHtml(text)}</span>`)
+        .join("");
+    }
+
+    function renderError(error) {
+      const payload = error.payload ?? { message: error.message };
+      if (streamState) {
+        streamState.status = "ERROR";
+        streamState.error = {
+          code: `HTTP_${error.status ?? "CLIENT_ERROR"}`,
+          message: payload?.error?.message ?? payload?.message ?? error.message,
+          payload,
+        };
+        streamState.events.push({event: "clientError", data: streamState.error});
+        renderStreamState();
+        return;
+      }
+      resultBox.innerHTML = `
+        <span class="status error">ERROR</span>
+        <p class="error-message">
+          요청 처리에 실패했습니다: ${escapeHtml(error.message)}
+        </p>
+        <details open>
+          <summary>오류 JSON</summary>
+          <pre>${formatJson(payload)}</pre>
+        </details>
+      `;
+    }
+
+    async function submitQuestion(event) {
+      event.preventDefault();
+      if (waitingThreadId && lastAction) return;
+      if (!messageInput.value.trim()) return;
+      const messageThreadId = pendingMessageThreadId;
+      waitingThreadId = null;
+      lastAction = null;
+      pendingMessageThreadId = null;
+      setLoading(true, "스트리밍 수신 중...");
+
+      const request = {
+        message: messageInput.value.trim(),
+        thread_id: messageThreadId,
+        endpoint: endpointInput.value.trim() || null,
+        agent_code: agentSelect.value || null,
+        humanInput: [],
+        user: {
+          id: employeeInput.value.trim() || null,
+          deptcode: deptCodeInput.value.trim() || null,
+          deptname: deptNameInput.value.trim() || null,
+        },
+      };
+      initializeStreamState(request);
+
+      try {
+        await requestStream(streamState.debugEnabled ? "tester/chat" : "chat", request, handleStreamEvent);
+        if (streamState?.sessionId) {
+          sessionInput.value = streamState.sessionId;
+        }
+      } catch (error) {
+        renderError(error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function approveHitl() {
+      if (!waitingThreadId || !lastAction) {
+        return;
+      }
+
+      for (const input of resultBox.querySelectorAll("[data-action-code]")) {
+        if (!input.reportValidity()) return;
+      }
+      setLoading(true, "추가 입력 전송 중...");
+      const approveButton = document.querySelector("#approve-button");
+      approveButton.disabled = true;
+      approveButton.textContent = "입력 처리 중...";
+
+      try {
+        const resumeThreadId = waitingThreadId;
+        const orderedInputs = [...lastAction].sort(
+          (left, right) => Number(left?.order ?? Number.MAX_SAFE_INTEGER)
+            - Number(right?.order ?? Number.MAX_SAFE_INTEGER),
+        );
+        const humanInput = orderedInputs.map((input, index) => {
+          const element = document.querySelector(`#hitl-input-${index}`);
+          const value = element?.value ?? input.expectedValue ?? "";
+          const item = {code: input.inputCode ?? input.code, input: value};
+          if (input.order != null) item.order = Number(input.order);
+          return item;
+        });
+        const resumeRequest = {
+          message: "요청한 추가 입력값을 전달합니다.",
+          thread_id: resumeThreadId,
+          endpoint: endpointInput.value.trim() || null,
+          agent_code: agentSelect.value || null,
+          humanInput,
+          user: {
+            id: employeeInput.value.trim() || null,
+            deptcode: deptCodeInput.value.trim() || null,
+            deptname: deptNameInput.value.trim() || null,
+          },
+        };
+        initializeStreamState(resumeRequest);
+        await requestStream(streamState.debugEnabled ? "tester/chat" : "chat", resumeRequest, handleStreamEvent);
+      } catch (error) {
+        renderError(error);
+      } finally { setLoading(false); }
+    }
+
+    function resetForm() {
+      waitingThreadId = null;
+      pendingMessageThreadId = null;
+      lastAction = null;
+      streamState = null;
+      messageInput.disabled = false;
+      messageInput.value = "";
+      resultBox.innerHTML = `
+        <div class="result-empty">
+          결과 화면만 지웠습니다.<br>
+          대화 ID를 유지하면 다음 질문도 같은 멀티턴으로 이어집니다.
+        </div>
+      `;
+      messageInput.focus();
+    }
+
+    form.addEventListener("submit", submitQuestion);
+    resetButton.addEventListener("click", resetForm);
+    loadMetadata();
+  </script>
+</body>
+</html>
