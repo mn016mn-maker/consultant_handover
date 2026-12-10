@@ -932,14 +932,6 @@ def keep_relevant_benefits(
     matched = {number for number in matched_numbers if isinstance(number, int)}
     kept = [benefit for number, benefit in enumerate(entries, start=1) if number in matched]
     omitted = set(_string_list(payload.get("생략된혜택")))
-    if omitted:
-        # 본문이 없어 판정하지 못한 혜택이다. 그 혜택으로만 찾은 카드는 답변 규칙(md)이 빼므로
-        # 카드가 조용히 누락된다. 자주 보이면 MCP PRODUCT_RESULT_MAX_CHARS 를 늘린다.
-        logger.warning(
-            "======== 카드상품 혜택 관련성 판정 — 본문 없는 혜택\n생략된혜택수=%d\n"
-            "조치=MCP_server PRODUCT_RESULT_MAX_CHARS 확인",
-            len(omitted),
-        )
 
     cards: list[dict[str, Any]] = []
     dropped_cards: list[str] = []
@@ -990,8 +982,8 @@ def keep_relevant_benefits(
         cleaned["카드총건수"] = 0
         cleaned.pop("생략된혜택", None)
     logger.info(
-        "======== 카드상품 혜택 관련성 판정 반영\n혜택어=%s\n남긴혜택=%s\n뺀혜택=%s\n"
-        "뺀카드=%s\n조회상태=%s",
+        "[ANSWER] 혜택 관련성 판정 반영 | 에이전트=PRODUCT_GUIDE | 혜택어=%s | "
+        "남긴혜택=%s | 뺀혜택=%s | 뺀카드=%s | 조회상태=%s",
         list(benefit_keywords),
         [text(benefit.get("혜택명")) for benefit in kept],
         [
@@ -1037,6 +1029,7 @@ async def _filter_irrelevant_benefits(
     ):
         return payload, False
     card_scoped = bool(_string_list(arguments.get("card_names")))
+    judge_started = perf_counter()
     matched = await _judge_benefits_in_chunks(
         judge,
         question=context.master_query,
@@ -1044,6 +1037,13 @@ async def _filter_irrelevant_benefits(
         benefit_keywords=keywords,
         question_method=question_method_of(_subagent_parameters(item)),
         entries=entries,
+    )
+    logger.info(
+        "[ANSWER] 혜택 관련성 판정 | 에이전트=PRODUCT_GUIDE | "
+        "혜택수=%d | 고른혜택수=%d | 소요시간=%.3f초",
+        len(entries),
+        len(matched),
+        perf_counter() - judge_started,
     )
     if matched is None:
         if card_scoped:
@@ -1077,7 +1077,6 @@ async def _judge_benefits_in_chunks(
       맞을 때(``_keeps_benefit``).
     · 판정기가 분류를 빠뜨린 혜택은 남기지 않는다. 모든 묶음이 실패하면 None.
     """
-
     size = max(1, BENEFIT_RELEVANCE_CHUNK_SIZE)
     chunks = [
         (start, list(entries[start:start + size]))
@@ -1124,16 +1123,10 @@ async def _judge_benefits_in_chunks(
         start, chunk = chunks[index]
         judged_numbers.update(range(start + 1, start + len(chunk) + 1))
     if len(failed) == len(chunks):
-        logger.info(
-            "======== 카드상품 혜택 관련성 판정(묶음)\n혜택수=%d\n묶음수=%d\n결과=모두 실패",
-            len(entries),
-            len(chunks),
-        )
         return None
 
     def body(number: int) -> str:
         return text(entries[number - 1].get("본문"))
-
     matched = {
         number
         for number, classification in classified.items()
@@ -1141,8 +1134,8 @@ async def _judge_benefits_in_chunks(
     }
     missing = sorted(judged_numbers - set(classified))
     logger.info(
-        "======== 카드상품 혜택 관련성 판정(묶음)\n혜택수=%d\n묶음크기=%d\n묶음수=%d\n"
-        "실패묶음=%s\n질문방식=%s\n분류누락=%s\n남긴혜택수=%d\n분류=%s",
+        "[ANSWER] 카드상품 혜택 관련성 판정(묶음) | 에이전트=PRODUCT_GUIDE | "
+        "혜택수=%d | 묶음크기=%d | 묶음수=%d | 실패묶음=%s | 질문방식=%s| 분류누락=%s | 남긴혜택수=%d | 분류=%s",
         len(entries),
         size,
         len(chunks),
@@ -1162,12 +1155,7 @@ async def _judge_benefits_in_chunks(
             for number, classification in sorted(classified.items())
         ],
     )
-    if failed:
-        logger.warning(
-            "======== 카드상품 혜택 관련성 판정 일부 실패\n실패묶음=%s\n"
-            "처리=실패한 묶음의 혜택은 답변 근거에서 뺌",
-            failed,
-        )
+
     return matched
 
 
@@ -1194,11 +1182,6 @@ def cap_unjudged_cards(payload: Mapping[str, Any], max_cards: int) -> Mapping[st
         cleaned["혜택"] = kept_benefits
     else:
         cleaned.pop("혜택", None)
-    logger.warning(
-        "======== 카드상품 혜택 관련성 판정 실패 — 카드 수 제한\n카드수=%d\n남긴카드수=%d",
-        len(cards),
-        len(kept_cards),
-    )
     return cleaned
 
 
@@ -1286,8 +1269,8 @@ def limit_benefit_text(payload: Mapping[str, Any], max_chars: int) -> Mapping[st
         dict.fromkeys([*_string_list(payload.get("생략된혜택")), *dropped])
     )
     logger.info(
-        "======== 카드상품 답변 입력 혜택 본문 제한\n본문총글자=%d\n상한=%d\n남긴혜택수=%d\n"
-        "뺀혜택수=%d",
+        "[ANSWER] 카드상품 답변 입력 혜택 본문 제한 | 에이전트=PRODUCT_GUIDE | "
+        "본문총글자=%d | 상한=%d | 남긴혜택수=%d | 뺀혜택수=%d",
         total,
         max_chars,
         len(kept),
@@ -1372,7 +1355,8 @@ def hide_search_only_card_names(
         # 일부확인의 ``안내``는 "일부 카드명은 … 찾지 못했습니다" 뿐이라 정상이 되면 쓸 데가 없다.
         cleaned.pop("안내", None)
     logger.info(
-        "======== 카드상품 검색용 카드명 숨김\n숨긴카드명=%s\n남은확인필요카드명=%s\n조회상태=%s",
+        "[ANSWER] 카드상품 검색 카드명 확인 | 에이전트=PRODUCT_GUIDE | "
+        "숨긴카드명=%s | 남은확인필요카드명=%s | 조회상태=%s",
         [name for name in missing if name not in typed],
         typed,
         cleaned["조회상태"],
@@ -1433,15 +1417,8 @@ def load_product_guide_detail_prompts() -> dict[str, str]:
     }
 
 
-def product_guide_answer_prompt(
-    detail_codes: Sequence[str],
-    base_system_prompt: str = "",
-) -> str:
-    """이번 요청의 세부 시나리오 답변 규칙을 요청 순서대로 합친다(같은 detail 은 한 번).
-
-    공통 답변 서비스(``AnswerPromptBundle.system_for``)가 같은 manifest 키의 규칙을
-    ``base_system_prompt``에 이미 붙였으면 그 규칙은 빼고 남은 것만 돌려준다(중복 방지).
-    """
+def product_guide_answer_prompt(detail_codes: Sequence[str]) -> str:
+    """이번 요청의 세부 시나리오 답변 규칙을 요청 순서대로 합친다(같은 detail 은 한 번)."""
 
     prompts = load_product_guide_detail_prompts()
     selected: list[str] = []
@@ -1452,8 +1429,7 @@ def product_guide_answer_prompt(
                 f"detail_scenario_code={code}, 수정위치=prompts/answer-generation/*/manifest.yaml:"
                 f"{ANSWER_PROMPT_MANIFEST_KEY}"
             )
-        if prompts[code] not in base_system_prompt:
-            selected.append(prompts[code])
+        selected.append(prompts[code])
     return "\n\n".join(selected)
 
 
@@ -1490,13 +1466,6 @@ async def product_guide_rag_output(
                 item.execution.result.get("error")
                 if isinstance(item.execution.result, Mapping)
                 else None
-            )
-            logger.error(
-                "======== 카드상품 조회 결과 사용 불가\n"
-                "세부시나리오=%s\nMCP추적ID=%s\n오류코드=%s",
-                detail_code,
-                item.execution.request_id,
-                error.get("error_code") if isinstance(error, Mapping) else "형식 오류",
             )
             return ScenarioRagOutput(
                 answer=MCP_SAFE_ERROR_MESSAGE,
@@ -1535,15 +1504,17 @@ async def product_guide_rag_output(
 
     statuses = [text(payload.get("조회상태")) for payload in payloads]
     logger.info(
-        "======== 카드상품 조회 결과 전처리 완료\n"
-        "세부시나리오=%s\n조회상태=%s\n출처문서개수=%d",
+        "[ANSWER] 카드상품 결과 가공 | 에이전트=PRODUCT_GUIDE | 세부시나리오=%s | "
+        "조회상태=%s | 출처문서수=%d",
         [item.detail_scenario_code for item in context.items],
         statuses,
         len(documents),
     )
 
     if all(status == _STATUS_NEEDS_CLARIFICATION for status in statuses):
-        logger.info("======== 카드상품 고정답변 선택\n사유=카드명 미확정(후보 되묻기)")
+        logger.info(
+            "[ANSWER] RAG 고정답변 | 에이전트=PRODUCT_GUIDE | 사유=카드명미확정후보되묻기"
+        )
         return ScenarioRagOutput(
             answer=build_card_name_clarification(payloads),
             metadata={"reason": "card_name_clarification", "statuses": statuses},
@@ -1556,7 +1527,9 @@ async def product_guide_rag_output(
                 text(payload.get("안내")) for payload in payloads if text(payload.get("안내"))
             )
         )
-        logger.info("======== 카드상품 고정답변 선택\n사유=조건에 맞는 카드·혜택 없음")
+        logger.info(
+            "[ANSWER] RAG 고정답변 | 에이전트=PRODUCT_GUIDE | 사유=조건에맞는카드없음"
+        )
         return ScenarioRagOutput(
             answer="\n".join(notices) or _NO_DOCUMENTS_ANSWER,
             metadata={"reason": "no_results", "statuses": statuses},
@@ -1659,44 +1632,54 @@ async def _stream_product_guide_answer(
         f"세부 요청별 답변유형·요청파라미터·카드상품 조회 결과:\n{requests_text}\n\n"
         f"같은 에이전트의 이전 대화 이력:\n{history_text}"
     )
-    if context.llm is None:
-        fallback = (
-            "테스트 RAG 답변입니다. 조회된 카드상품 정보를 기반으로 안내합니다. "
-            f"참고 결과: {requests_text}"
-        )
-        for chunk in split_text(fallback):
-            yield chunk
-        return
 
-    # 공통 답변 서비스가 세부 시나리오 규칙을 이미 system_prompt 에 합쳐 넘긴다.
-    # 빠진 규칙이 있을 때만 뒤에 보충한다.
     scenario_prompt = product_guide_answer_prompt(
-        [item.detail_scenario_code for item in context.items],
-        context.system_prompt,
+        [item.detail_scenario_code for item in context.items]
     )
-    system_prompt = f"{context.system_prompt}\n\n{scenario_prompt}".strip()
+    # 공통 답변 로더가 세부 시나리오 규칙을 이미 system_prompt 에 합쳐 주는 환경이면 다시 붙이지 않는다.
+    if scenario_prompt and scenario_prompt in context.system_prompt:
+        system_prompt = context.system_prompt
+    else:
+        system_prompt = f"{context.system_prompt}\n\n{scenario_prompt}".strip()
+    stream_started = perf_counter()
     logger.info(
-        "======== 카드상품 최종 답변 LLM 스트리밍 시작\n"
-        "코드위치=app/mcp/scenarios/product_guide.py:"
-        "_stream_product_guide_answer\n엔드포인트=%s\n모델=%s\n"
-        "질문길이=%d\n세부요청개수=%d\n결과JSON길이=%d\n대화이력개수=%d",
+        "[ANSWER] 답변 스트리밍 시작 | 에이전트=PRODUCT_GUIDE | 엔드포인트=%s | "
+        "모델=%s | 질문길이=%d | 이력수=%d",
         context.endpoint,
         context.model,
         len(context.master_query),
-        len(requests),
-        len(requests_text),
         len(context.chat_history),
     )
     try:
-        async for chunk in context.llm.astream(
-            [
-                SystemMessage(content=system_prompt),
-                HumanMessage(content=human_prompt),
-            ]
-        ):
-            chunk_text = _message_content_text(getattr(chunk, "content", ""))
-            if chunk_text:
-                yield chunk_text
+        if context.llm is None:
+            raise RuntimeError("답변 생성 LLM이 설정되지 않았습니다.")
+        has_answer_text = False
+        answer_llm_started = perf_counter()
+        with collect_llm_usage() as answer_usage:
+            async for chunk in context.llm.astream(
+                [
+                    SystemMessage(content=system_prompt),
+                    HumanMessage(content=human_prompt),
+                ]
+            ):
+                chunk_text = _message_content_text(getattr(chunk, "content", ""))
+                if chunk_text.strip():
+                    has_answer_text = True
+                if chunk_text:
+                    yield chunk_text
+            if not has_answer_text:
+                raise RuntimeError("답변 생성 LLM이 빈 응답을 반환했습니다.")
+
+        usage = answer_usage.snapshot()
+        logger.info(
+            "[ANSWER] 답변 LLM 완료 | "
+            "입력토큰 : %s | 출력토큰 : %s | 총토큰 : %s | LLM소요시간 : %s초 | 처리시간 : %.3f초",
+            usage["input_tokens"],
+            usage["output_tokens"],
+            usage["total_tokens"],
+            usage["llm_seconds"],
+            perf_counter() - answer_llm_started,
+        )
     except Exception as exc:
         log_failure_diagnostic(
             stage="카드상품 최종 RAG 답변 LLM 스트리밍",
@@ -1721,8 +1704,9 @@ async def _stream_product_guide_answer(
         )
         raise
     logger.info(
-        "======== 카드상품 최종 답변 LLM 스트리밍 완료\n세부요청개수=%d",
-        len(requests),
+        "[ANSWER] 답변 스트리밍 종료 | 에이전트=PRODUCT_GUIDE | 세부코드 : %s | 소요시간 : %.3f초",
+    [item.detail_scenario_code for item in context.items],
+    perf_counter() - stream_started,
     )
 
 

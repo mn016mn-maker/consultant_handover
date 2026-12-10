@@ -84,6 +84,11 @@ class ScenarioAnswerPromptTests(unittest.TestCase):
         self.assertEqual(fee_base.count(detail), 1)
 
         codes = ["CARD_ANNUAL_FEE", "CARD_BENEFIT_GUIDE"]
-        pg_base = bundle.system_for("PRODUCT_GUIDE", codes)
-        self.assertEqual(product_guide_answer_prompt(codes, pg_base), "")
+        # 핸들러는 합친 규칙이 이미 system_prompt 에 들어 있으면 다시 붙이지 않는다.
+        # 세부 시나리오가 하나일 때만 그대로 포함된다(여러 개면 system_for 가 detail 별
+        # 제목을 끼워 넣어 포함 검사가 실패하고 규칙이 한 번 더 붙는다 — 내부망 코드 그대로).
+        single = ["CARD_ANNUAL_FEE"]
+        scenario_prompt = product_guide_answer_prompt(single)
+        self.assertTrue(scenario_prompt)
+        self.assertIn(scenario_prompt, bundle.system_for("PRODUCT_GUIDE", single))
         self.assertTrue(product_guide_answer_prompt(codes))

@@ -330,7 +330,7 @@ token_usage는 요청 전체 사용량이며 서브 분류·카드명 재조회 
 
 ## 단계별 logger 삽입 가이드
 
-아래는 문서용 예시이며 실행 코드에는 적용하지 않았다. 동일 위치의 기존 로그를 교체하여 중복을 줄인다. 로그 순번 없이 `[SUBAGENT]`, `[MCP]`, `[ANSWER]`로 역할을 구분하고 기존 request_id 등 추적 필드를 유지한다. 기존 예외 진단·raise는 삭제하지 않는다.
+product_guide.py의 로그는 내부망 코드 기준으로 이미 반영되어 있다(1차 조회부터 답변 스트리밍까지). 그 밖의 파일(graph.py, api.py) 예시는 문서용이며 실행 코드에는 적용하지 않았다. 동일 위치의 기존 로그를 교체하여 중복을 줄인다. 로그 순번 없이 `[SUBAGENT]`, `[MCP]`, `[ANSWER]`로 역할을 구분하고 기존 request_id 등 추적 필드를 유지한다. 기존 예외 진단·raise는 삭제하지 않는다.
 
 product_guide.py의 기존 로그는 모두 `========`로 시작해 현재 필터에서 숨겨질 수 있다. 관측이 필요한 위치는 아래 예시로 **교체**한다. 결과 JSON 전체·혜택 본문은 찍지 않고 건수·상태만 남긴다.
 
@@ -402,76 +402,37 @@ _log_search_return("카드상품 조회 반환", detail_code, first, search_star
 
 ### 결과 정리와 혜택 판정
 
-**파일:** product_guide.py, `hide_search_only_card_names()`와 `keep_relevant_benefits()`의 기존 `========` 로그를 `[ANSWER]` 접두사로 교체한다. 예:
+**파일:** product_guide.py. 내부망 코드와 같이 이미 반영되어 있다. 모두 `[ANSWER] ... | 에이전트=PRODUCT_GUIDE | ...` 한 줄 형식이다.
 
-```python
-logger.info(
-    "[ANSWER] 혜택 관련성 판정 반영 | 혜택어=%s | 남긴혜택수=%d | 뺀혜택수=%d | 뺀카드수=%d | 조회상태=%s",
-    list(benefit_keywords),
-    len(kept),
-    len(entries) - len(kept),
-    len(dropped_cards),
-    cleaned.get("조회상태"),
-)
-```
+| 함수 | 로그 | 내용 |
+| --- | --- | --- |
+| `hide_search_only_card_names()` | `카드상품 검색 카드명 확인` | 숨긴카드명, 남은확인필요카드명, 조회상태 |
+| `_filter_irrelevant_benefits()` | `혜택 관련성 판정` | 혜택수, 고른혜택수, 소요시간 |
+| `_judge_benefits_in_chunks()` | `카드상품 혜택 관련성 판정(묶음)` | 혜택수, 묶음크기·수, 실패묶음, 질문방식, 분류누락, 남긴혜택수, 혜택별 분류 |
+| `keep_relevant_benefits()` | `혜택 관련성 판정 반영` | 혜택어, 남긴혜택, 뺀혜택, 뺀카드, 조회상태 |
+| `limit_benefit_text()` | `카드상품 답변 입력 혜택 본문 제한` | 본문총글자, 상한, 남긴·뺀 혜택수 |
 
-**파일:** 같은 파일, `_filter_irrelevant_benefits()`의 `matched = await judge.judge(...)` 전후. 판정 시간을 본다.
+본문 없는 혜택 경고, 일부 묶음 실패 경고, 판정 실패 시 카드 수 제한 경고는 내부망 코드에 없어 남기지 않는다.
 
-```python
-judge_started = perf_counter()
-matched = await judge.judge(...)  # 기존 호출 유지
-logger.info(
-    "[ANSWER] 혜택 관련성 판정 | 세부시나리오=%s | 입력혜택수=%d | 선택=%s | 소요시간=%.3f초",
-    item.detail_scenario_code,
-    len(entries),
-    matched,
-    perf_counter() - judge_started,
-)
-```
-
-matched가 None이면 판정 실패로 거르지 않은 것이다. 판정 토큰은 `product_guide.benefit_relevance` stage의 기존 계측에서 확인한다.
+**주의:** 판정 묶음이 모두 실패하면 `_judge_benefits_in_chunks()`가 None을 돌려주는데, `_filter_irrelevant_benefits()`의 판정 로그가 `len(matched)`를 먼저 계산해 TypeError가 난다. 판정 LLM 장애 때 답변 전체가 실패하므로 확인이 필요하다.
 
 ### 고정 문구 분기와 스트림 준비
 
-**파일:** product_guide.py, `product_guide_rag_output()`. 기존 `카드상품 조회 결과 전처리 완료`를 교체하고 각 return 직전에 사유를 남긴다.
+**파일:** product_guide.py, `product_guide_rag_output()`. 이미 반영되어 있다.
 
-```python
-logger.info(
-    "[ANSWER] 카드상품 결과 정리 | 세부시나리오=%s | 조회상태=%s | 출처문서수=%d",
-    [item.detail_scenario_code for item in context.items],
-    statuses,
-    len(documents),
-)
-```
-
-```python
-logger.info("[ANSWER] RAG 고정답변 | 에이전트=PRODUCT_GUIDE | 사유=도구오류")
-logger.info("[ANSWER] RAG 고정답변 | 에이전트=PRODUCT_GUIDE | 사유=카드명후보되묻기")
-logger.info("[ANSWER] RAG 고정답변 | 에이전트=PRODUCT_GUIDE | 사유=결과없음")
-logger.info(
-    "[ANSWER] 통합 스트림 준비 | 에이전트=PRODUCT_GUIDE | 세부요청수=%d | 재조회포함=%s",
-    len(requests),
-    any("카드명재조회" in request for request in requests),
-)
-```
+- 결과 가공 뒤 `[ANSWER] 카드상품 결과 가공 | 에이전트=PRODUCT_GUIDE | 세부시나리오 | 조회상태 | 출처문서수`.
+- 카드명 미확정이면 `[ANSWER] RAG 고정답변 | 에이전트=PRODUCT_GUIDE | 사유=카드명미확정후보되묻기`.
+- 조건에 맞는 카드가 없으면 `[ANSWER] RAG 고정답변 | 에이전트=PRODUCT_GUIDE | 사유=조건에맞는카드없음`.
+- 조회 결과를 읽지 못하면(도구 오류) 별도 로그 없이 `MCP_SAFE_ERROR_MESSAGE`로 끝난다.
 
 ### 실제 답변 스트리밍 시작과 완료
 
-**파일:** product_guide.py, `_stream_product_guide_answer()`에서 system_prompt 결합 이후, 실제 `try:` 바로 위. 기존 시작·완료 로그를 교체한다.
+**파일:** product_guide.py, `_stream_product_guide_answer()`. 이미 반영되어 있다.
 
-```python
-stream_started = perf_counter()
-logger.info(
-    "[ANSWER] 답변 스트리밍 시작 | 에이전트=PRODUCT_GUIDE | 세부요청수=%d | 결과JSON길이=%d",
-    len(requests),
-    len(requests_text),
-)
-# 기존 try / async for / except 유지
-logger.info(
-    "[ANSWER] 답변 스트리밍 소비 완료 | 에이전트=PRODUCT_GUIDE | 소요시간=%.3f초",
-    perf_counter() - stream_started,
-)
-```
+- 세부 시나리오 답변 규칙(`product_guide_answer_prompt()`)이 `context.system_prompt`에 그대로 들어 있으면 다시 붙이지 않고, 아니면 뒤에 붙인다. 공통 `system_for()`는 detail마다 `## PRODUCT_GUIDE/<코드> 답변 지침` 제목을 끼워 넣으므로, 세부 시나리오가 둘 이상이면 포함 검사가 맞지 않아 규칙이 한 번 더 붙는다(하나일 때는 붙지 않는다).
+- `[ANSWER] 답변 스트리밍 시작 | 에이전트=PRODUCT_GUIDE | 엔드포인트 | 모델 | 질문길이 | 이력수`.
+- 답변 LLM이 설정되지 않았거나 빈 응답이면 RuntimeError로 실패 진단 로그를 남기고 다시 던진다(테스트용 대체 답변은 없다).
+- 정상 완료 시 `[ANSWER] 답변 LLM 완료 | 입력토큰 | 출력토큰 | 총토큰 | LLM소요시간 | 처리시간`, 끝에 `[ANSWER] 답변 스트리밍 종료 | 에이전트=PRODUCT_GUIDE | 세부코드 | 소요시간`.
 
 결과JSON길이가 크면 MCP 서버의 `PRODUCT_RESULT_MAX_CHARS`와 LLM 입력 한도를 함께 확인한다.
 
@@ -541,7 +502,7 @@ if result.classification.agent_code == "PRODUCT_GUIDE":
 - 두 판정기는 GenOS 토큰이 없으면 등록되지 않는다. 로컬에서 재조회·혜택 판정 로그가 안 보이는 것은 정상이다.
 - PRODUCT_GUIDE는 reranker·answerability를 쓰지 않는다.
 - 결과 JSON의 한글 키는 로컬 작업본(consultant_agent)의 MCP_server 기준이다. 사내 MCP의 `search_card_product` 응답 키가 같아야 한다. 키 이름이 바뀌면 결과 정리 함수 전체가 영향을 받는다.
-- 로컬 answers.py는 공통 `rag/system.md`만 넘기므로 product_guide.py가 detail 답변 규칙을 직접 붙인다. 원본이 `system_for()`로 이미 붙인다면 중복 방지 조건(같은 문자열 포함 여부)이 동작하는지 확인한다.
+- answers.py의 `system_for()`가 detail 답변 규칙을 이미 붙여 넘긴다. product_guide.py는 합친 규칙 문자열이 system_prompt에 그대로 들어 있을 때만 다시 붙이지 않으므로, 세부 시나리오가 둘 이상인 요청에서는 규칙이 중복된다. 내부망 answers.py도 detail별 제목을 끼워 넣는지 확인한다.
 - 검색 조정값(80 / 0.5 / 0.5)은 로컬 기준값이다.
 
 핵심 인수인계 단위는 **detail → 검색 인자(범위 고정) → 조회상태 → 재조회 → 카드명 숨김·혜택 판정 → 고정 문구 분기 → 답변 규칙 → 스트림**이다. 이 레포의 코드와 로그의 정상 동작을 설명하는 문서이며 운영 데이터·LLM 응답 품질을 검증한 결과서는 아니다.

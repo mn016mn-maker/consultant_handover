@@ -185,3 +185,16 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
 - **다음 모델 전달사항**:
   - product_guide.py 858행 이후 사진을 받으면 이어서 맞출 것. 현재 `collect_llm_usage`는 import만 되어 있고 아직 쓰이지 않음(뒷부분에서 쓰일 것으로 보임).
   - 내부망 `_log_search_return()` 정의 앞뒤에 빈 줄이 하나뿐(PEP8 두 줄 아님) — 사진 그대로 둠.
+
+### [2026-12-10 07:20] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / ccr-72e4a631-hvl1qj
+- **수행 내용**:
+  - `app/mcp/scenarios/product_guide.py` 858~1724행을 내부망 사진 기준으로 맞춤. 이로써 파일 전체(1724행)가 내부망과 같은 줄 구성.
+  - 바뀐 점: 혜택 관련성 판정·반영, 묶음 판정, 본문 제한, 검색 카드명 확인, 결과 가공, 고정답변 로그를 `[ANSWER] ... | 에이전트=PRODUCT_GUIDE` 한 줄 형식으로 교체. 본문 없는 혜택 경고·묶음 일부 실패 경고·카드 수 제한 경고·조회 결과 사용 불가 오류 로그 제거. `_filter_irrelevant_benefits()`에 판정 소요시간 로그 추가. `product_guide_answer_prompt()`에서 `base_system_prompt` 인자 제거, 중복 방지는 `_stream_product_guide_answer()`에서 "합친 규칙이 system_prompt 에 그대로 있으면 붙이지 않음"으로 바꿈. `_stream_product_guide_answer()`에서 LLM 없을 때의 테스트용 대체 답변 제거(RuntimeError), 빈 응답 검사·`collect_llm_usage()` 토큰 로그·종료 로그 추가.
+  - 테스트: `test_scenario_answer_prompts.py`의 중복 방지 테스트를 새 함수 시그니처에 맞게 수정(세부 시나리오 하나일 때 포함 확인).
+  - 문서: `docs/handover/08_PRODUCT_GUIDE_SCENARIO_TO_ANSWER.md` 로그·프롬프트 결합 설명 갱신.
+- **확인 / 테스트 결과**: 사진의 줄 번호(892, 900, 914, 1000, 1032, 1063, 1080, 1125, 1136, 1159, 1162, 1188, 1228, 1282, 1310, 1316, 1367, 1390, 1420, 1439, 1505, 1538, 1562, 1612, 1618, 1644, 1706, 1713, 1724)가 모두 일치. `import app.api` 정상. 전체 505 passed / 23 failed — 기준선 21건 외에 새 실패 2건(`test_product_guide_scenarios.py`의 `test_all_chunks_failing_caps_cards_and_sends_no_card_list`, `test_a_failed_judgement_keeps_the_result_but_drops_search_notes`).
+- **다음 모델 전달사항**:
+  - 새 실패 2건은 내부망 코드의 실제 버그 때문이다: 판정 묶음이 모두 실패하면 `matched`가 None인데 `_filter_irrelevant_benefits()` 판정 로그가 `len(matched)`를 먼저 계산해 TypeError. 사용자 결정 전까지 내부망 코드 그대로 둠(고치면 `len(matched or ())`).
+  - 세부 시나리오가 둘 이상인 PRODUCT_GUIDE 요청은 `system_for()`가 detail별 제목을 끼워 넣어 포함 검사가 실패하므로 답변 규칙이 system prompt에 두 번 들어간다.
+  - `split_text` import는 이제 쓰이지 않음(내부망 그대로).
