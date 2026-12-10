@@ -857,60 +857,6 @@ def card_selection_system_prompt() -> str:
     return path.read_text(encoding="utf-8").strip()
 
 
-@lru_cache(maxsize=1)
-def fee_policy_detail_prompts() -> dict[str, str]:
-    """활성 answer-generation manifest의 FEE_POLICY 세부 시나리오 답변 지침을 읽는다.
-
-    공통 답변 서비스(``AnswerPromptBundle.system_for``)가 같은 manifest 키
-    ``scenario_answer_prompts.FEE_POLICY``의 지침을 ``context.system_prompt``에
-    이미 붙여 넘긴다. 이 함수는 등록 누락을 기동 시점에 알리고, 지침이 빠진
-    system_prompt가 들어온 경우에만 보충하는 데 쓴다.
-    """
-
-    active = yaml.safe_load(
-        (_ANSWER_PROMPT_ROOT / "active.yaml").read_text(encoding="utf-8")
-    )
-    version_root = _ANSWER_PROMPT_ROOT / str(active["active_version"])
-    manifest = yaml.safe_load(
-        (version_root / "manifest.yaml").read_text(encoding="utf-8")
-    )
-    mapping = (manifest.get("scenario_answer_prompts") or {}).get("FEE_POLICY")
-    if not isinstance(mapping, Mapping) or not mapping:
-        raise ValueError(
-            "answer-generation manifest에 FEE_POLICY 세부 시나리오 답변 지침이 "
-            f"없습니다: key={"scenario_answer_prompts"}.FEE_POLICY"
-        )
-    return {
-        str(code).strip().upper(): (version_root / str(path))
-        .read_text(encoding="utf-8")
-        .strip()
-        for code, path in mapping.items()
-    }
-
-
-def fee_policy_answer_system_prompt(
-    base_system_prompt: str,
-    detail_codes: Sequence[str],
-) -> str:
-    """공통 RAG 시스템 프롬프트 뒤에 선택된 세부 시나리오 답변 지침을 붙인다.
-
-    공통 답변 서비스가 이미 붙인 지침은 다시 붙이지 않는다(중복 방지).
-    """
-
-    configured = fee_policy_detail_prompts()
-    parts = [base_system_prompt]
-    for code in dict.fromkeys(detail_codes):
-        if code in configured and configured[code] not in base_system_prompt:
-            parts.append(f"## FEE_POLICY/{code} 답변 지침\n{configured[code]}")
-    if len(parts) > 1:
-        parts.append(
-            "각 지침은 해당 세부시나리오의 문서와 질문 부분에만 적용한다. "
-            "복수 시나리오는 중복 없이 하나의 최종 답변으로 통합한다. "
-            "문서에 없는 사실을 만들지 않는 공통 안전 규칙을 유지한다."
-        )
-    return "\n\n".join(part for part in parts if part)
-
-
 def numbered_product_table(rows: Sequence[ProductTableRow]) -> str:
     """선택 LLM에 보여 줄 표. 각 행 앞에 ``번호`` 열을 붙인다."""
 
@@ -996,17 +942,6 @@ async def select_card_rows(
         selection=selection,
         rows=rows,
     )
-    logger.info(
-        "======== 판매가능 상품 카드 행 선택\n"
-        "카드명길이=%d\n표행수=%d\nLLM상태=%s\nLLM선택번호=%s\n"
-        "검증상태=%s\n검증행번호=%s",
-        len(card_name),
-        len(rows),
-        selection.status,
-        selection.row_numbers,
-        result.status,
-        [row.number for row in result.rows],
-    )
     return result
 
 
@@ -1028,7 +963,7 @@ def build_selected_product_chunk(
             column_count = len(_split_markdown_row(header_line))
             separator = "|" + " --- |" * column_count
             sections.append(
-                f"사용자가 말한 '{result.requested_name}'에 해당하는 행\n"
+                f"사용자가 말한 `{result.requested_name}`에 해당하는 행\n"
                 + "\n".join((header_line, separator, *lines))
             )
     return {
@@ -1045,7 +980,7 @@ def build_unconfirmed_card_chunk(
     names: Sequence[str],
     sales_org_label: str,
 ) -> dict[str, Any]:
-    joined = ", ".join(f"'{name}'" for name in names)
+    joined = ", ".join(f"`{name}`" for name in names)
     return {
         "cnk_id": "fee-policy:unconfirmed-card",
         "doc_id": None,
@@ -1053,8 +988,8 @@ def build_unconfirmed_card_chunk(
         "orn_nm": None,
         "content": (
             f"{joined} 카드는 {sales_org_label} 판매가능 상품 목록에 없습니다. "
-            f"이 카드는 '{with_topic_particle(sales_org_label)} 모집 불가한 "
-            "상품입니다.'로 안내하고 "
+            f"이 카드는 `{with_topic_particle(sales_org_label)} 모집 불가한 "
+            "상품입니다.`로 안내하고 "
             "상품군·점수·수수료를 추측하지 않습니다."
         ),
         FEE_POLICY_DOCUMENT_TYPE_KEY: DOCUMENT_TYPE_UNCONFIRMED_CARD,
@@ -1114,9 +1049,6 @@ async def _resolve_item_rows(
         return _ItemRows(rows=rows)
     product_rows = collect_product_rows(product_sources)
     if not product_rows:
-        logger.info(
-            "======== 판매가능 상품 카드 행 선택 생략\n사유=상품명 컬럼 또는 표 없음"
-        )
         return _ItemRows(rows=rows)
 
     try:
@@ -1199,10 +1131,6 @@ def preprocess_fee_policy_documents(
 
     if rows is None:
         if execution.result is None:
-            logger.info(
-                "======== 수수료기준 검색 결과 없음\nMCP추적ID=%s\n처리=빈 문서 목록",
-                execution.request_id,
-            )
             return []
         raw_result = execution.result
         if not isinstance(raw_result, Mapping):
@@ -1225,10 +1153,6 @@ def preprocess_fee_policy_documents(
             )
         content = _chunk_content(row)
         if not content:
-            logger.info(
-                "======== 수수료기준 검색 문서 제외\n순번=%d\n사유=본문 없음",
-                index,
-            )
             continue
         document_type = _document_type(row)
         title = text(row.get("tit_nm")) or "조회 문서"
@@ -1249,13 +1173,6 @@ def preprocess_fee_policy_documents(
             }
         )
 
-    logger.info(
-        "======== 수수료기준 MCP 검색 결과 전처리 완료\n"
-        "조회행=%d\n유효문서=%d\n본문총글자수=%d\n문서본문로그=생략",
-        len(rows),
-        len(documents),
-        sum(len(document["content"]) for document in documents),
-    )
     return documents
 
 
@@ -1305,7 +1222,7 @@ async def fee_policy_document_rag_output(
             selection_metadata.append(item_rows.metadata)
         if item_rows.fixed_answer is not None:
             logger.info(
-                "======== 수수료기준 RAG 고정답변 선택\n사유=%s",
+                "[ANSWER] RAG 고정답변 | 에이전트 : FEE_POLICY | 사유=%s",
                 (item_rows.metadata or {}).get("reason"),
             )
             return ScenarioRagOutput(
@@ -1318,7 +1235,7 @@ async def fee_policy_document_rag_output(
 
     if not documents:
         logger.info(
-            "======== 수수료기준 RAG 고정답변 선택\n사유=본문 있는 문서 없음",
+            "[ANSWER] RAG 고정답변 | 사유=본문 있는 문서 없음",
         )
         return ScenarioRagOutput(
             answer=_NO_DOCUMENTS_ANSWER,
@@ -1327,26 +1244,27 @@ async def fee_policy_document_rag_output(
 
     batch_query = _fee_policy_batch_query(context)
     if FEE_POLICY_ANSWERABILITY_CHECK_ENABLED:
+        answerability_started = perf_counter()
         answerable = await context.answerability.is_answerable(
             query=batch_query,
             documents=documents,
         )
+        logger.info(
+            "[ANSWER] 답변 가능성 판단 | 에이전트=FEE_POLICY | 문서수=%d | "
+            "가능=%s | 소요시간=%.3f초",
+            len(documents),
+            answerable,
+            perf_counter() - answerability_started,
+        )
         if not answerable:
             logger.info(
-                "======== 수수료기준 RAG 고정답변 선택\n"
-                "사유=통합 LLM 문서 답변 가능성 판별 false",
+                "[ANSWER] RAG 고정답변 | 에이전트=FEE_POLICY | 사유=답변가능성false"
             )
             return ScenarioRagOutput(
                 answer=_NOT_ANSWERABLE_ANSWER,
                 metadata={"reason": "not_answerable"},
             )
 
-    logger.info(
-        "======== 수수료기준 통합 RAG output 준비 완료\n"
-        "최종문서개수=%d\n통합질문길이=%d",
-        len(documents),
-        len(batch_query),
-    )
     return ScenarioRagOutput(
         answer=_stream_fee_policy_answer(context, documents),
         source_documents=documents,
@@ -1408,20 +1326,11 @@ async def _stream_fee_policy_answer(
         f"같은 에이전트의 이전 대화 이력:\n{history_text}\n\n"
         f"판매가능 상품·수수료기준 문서:\n{document_text}"
     )
-    if context.llm is None:
-        fallback = (
-            "테스트 RAG 답변입니다. 조회된 수수료기준 문서를 기반으로 안내합니다. "
-            f"참고 문서: {document_text}"
-        )
-        for chunk in split_text(fallback):
-            yield chunk
-        return
 
+    stream_started = perf_counter()
     logger.info(
-        "======== 수수료기준 최종 답변 LLM 스트리밍 시작\n"
-        "코드위치=app/mcp/scenarios/fee_policy.py:"
-        "_stream_fee_policy_answer\n엔드포인트=%s\n모델=%s\n"
-        "질문길이=%d\n문서개수=%d\n문서JSON길이=%d\n대화이력개수=%d",
+        "[ANSWER] 답변 스트리밍 시작 | 에이전트=FEE_POLICY | 엔드포인트=%s | "
+        "모델=%s | 질문길이=%d | 문서수=%d | 문서JSON길이=%d | 이력수=%d",
         context.endpoint,
         context.model,
         len(context.master_query),
@@ -1430,20 +1339,35 @@ async def _stream_fee_policy_answer(
         len(context.chat_history),
     )
     try:
-        async for chunk in context.llm.astream(
-            [
-                SystemMessage(
-                    content=fee_policy_answer_system_prompt(
-                        context.system_prompt,
-                        [item.detail_scenario_code for item in context.items],
-                    )
-                ),
-                HumanMessage(content=human_prompt),
-            ]
-        ):
-            chunk_text = _message_content_text(getattr(chunk, "content", ""))
-            if chunk_text:
-                yield chunk_text
+        if context.llm is None:
+            raise RuntimeError("답변 생성 LLM이 설정되지 않았습니다.")
+        has_answer_text = False
+        answer_llm_started = perf_counter()
+        with collect_llm_usage() as answer_usage:
+            async for chunk in context.llm.astream(
+                [
+                    SystemMessage(content=context.system_prompt),
+                    HumanMessage(content=human_prompt),
+                ]
+            ):
+                chunk_text = _message_content_text(getattr(chunk, "content", ""))
+                if chunk_text.strip():
+                    has_answer_text = True
+                if chunk_text:
+                    yield chunk_text
+            if not has_answer_text:
+                raise RuntimeError("답변 생성 LLM이 빈 응답을 반환했습니다.")
+
+        usage = answer_usage.snapshot()
+        logger.info(
+            "[ANSWER] 답변 LLM 완료 | "
+            "입력토큰 : %s | 출력토큰 : %s | 총토큰 : %s | LLM소요시간 : %s초 | 처리시간 : %.3f초",
+            usage["input_tokens"],
+            usage["output_tokens"],
+            usage["total_tokens"],
+            usage["llm_seconds"],
+            perf_counter() - answer_llm_started,
+        )
     except Exception as exc:
         log_failure_diagnostic(
             stage="수수료기준 최종 RAG 답변 LLM 스트리밍",
@@ -1466,10 +1390,12 @@ async def _stream_fee_policy_answer(
             },
         )
         raise
-    logger.info(
-        "======== 수수료기준 최종 답변 LLM 스트리밍 완료\n문서개수=%d",
-        len(documents),
-    )
+    finally:
+        logger.info(
+            "[ANSWER] 답변 스트리밍 종료 | 에이전트=FEE_POLICY | 세부코드 : %s | 소요시간 : %.3f초",
+        [item.detail_scenario_code for item in context.items],
+        perf_counter() - stream_started,
+        )
 
 
 def _message_content_text(content: Any) -> str:

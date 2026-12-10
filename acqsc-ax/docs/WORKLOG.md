@@ -150,3 +150,16 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
   - fee_policy.py 813행 이후 내부망 사진을 받으면 같은 방식으로 이어 맞출 것.
   - `_result_rows()`가 `0`을 돌려주면 `_labeled_rows()`(for 문)와 `_resolve_item_rows()`에서 TypeError가 난다. 결과 None은 보통 앞 단계에서 걸러지지만 확인 필요.
   - 사진 3장(83~125행)은 흐려서 판매가능 상품 문서번호 `ULD_20260002170000000001~3_00`의 자릿수를 사용자에게 재확인 받을 것.
+
+### [2026-12-10 06:10] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / ccr-72e4a631-hvl1qj
+- **수행 내용**:
+  - `app/mcp/scenarios/fee_policy.py` 813~1412행(카드 행 선택 → `_resolve_item_rows` → 문서 전처리 → `fee_policy_document_rag_output` → `_stream_fee_policy_answer` → `_message_content_text`)을 내부망 사진 그대로 옮김. 이로써 파일 전체(1412행)가 내부망과 같은 줄 구성.
+  - 바뀐 점: `fee_policy_answer_system_prompt()`·`fee_policy_detail_prompts()` 제거(시스템 프롬프트는 `context.system_prompt` 그대로 사용), `select_card_rows()`의 로그·토큰 수집 제거, 미확인 카드 안내 문구의 카드명 인용을 백틱으로, 고정답변·답변가능성 판단 로그를 `[ANSWER]` 형식 + 소요시간으로, human 메시지에 현재 요청 사용자 정보 추가, 답변 스트리밍에 `collect_llm_usage()` 토큰 로그와 `finally` 종료 로그 추가.
+  - 테스트: `test_fee_policy_scenarios.py`의 `AnswerPromptTests`를 "context.system_prompt를 그대로 쓴다" 확인으로 교체, 미확인 카드 문구 기대값을 백틱으로 변경. `test_scenario_answer_prompts.py`의 중복 방지 테스트에서 제거된 함수 대신 `system_for()` 결과에 지침이 한 번만 들어가는지 확인.
+  - 문서: `docs/handover/07_FEE_POLICY_SCENARIO_TO_ANSWER.md` 시스템 프롬프트·human 메시지·로그 설명 갱신.
+- **확인 / 테스트 결과**: 사진의 줄 번호(814, 817, 845, 846, 860, 882, 914, 948, 979, 999, 1010, 1019, 1028, 1121, 1176, 1179, 1192, 1283, 1393, 1401, 1412)가 모두 일치. `import app.api` 정상. 전체 507 passed / 21 failed — 실패 21건은 작업 전 기준선과 동일.
+- **다음 모델 전달사항**:
+  - `_result_rows()`가 결과 없음일 때 `0`을 반환하면 `_resolve_item_rows()`의 리스트 컴프리헨션에서 TypeError가 난다. 현재는 `fee_policy_document_rag_output()`이 result None을 먼저 걸러 실제로는 타지 않음.
+  - `_stream_fee_policy_answer()` finally 로그의 인자 들여쓰기가 어긋나 있으나 동작에는 영향 없음(내부망 그대로).
+  - 판매가능 상품 문서번호 `ULD_2026000217…` 자릿수는 사용자 재확인 대기.

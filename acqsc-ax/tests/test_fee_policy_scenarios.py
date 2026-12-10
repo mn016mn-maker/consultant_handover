@@ -254,6 +254,7 @@ class FakeLlm:
         self.selections = selections
         self.selection_prompts: list[str] = []
         self.answer_prompts: list[str] = []
+        self.answer_system_prompts: list[str] = []
         self.structured_options: dict[str, Any] = {}
 
     def with_structured_output(self, schema: Any, **options: Any) -> "FakeLlm":
@@ -270,6 +271,7 @@ class FakeLlm:
         return selection
 
     async def astream(self, messages: Any):
+        self.answer_system_prompts.append(messages[0].content)
         self.answer_prompts.append(messages[-1].content)
         yield _Chunk("테스트 답변")
 
@@ -689,7 +691,7 @@ class CardRowSelectionTests(unittest.IsolatedAsyncioTestCase):
                 DOCUMENT_TYPE_FEE,
             ],
         )
-        self.assertIn("'달달할인카드'", output.source_documents[1]["content"])
+        self.assertIn("`달달할인카드`", output.source_documents[1]["content"])
         self.assertIn(
             "일반SC는 모집 불가한 상품입니다.", output.source_documents[1]["content"]
         )
@@ -914,19 +916,15 @@ class SalesOrgLabelTests(unittest.IsolatedAsyncioTestCase):
         )
 
 
-class AnswerPromptTests(unittest.TestCase):
-    """공통 RAG 시스템 프롬프트 뒤에 FEE_POLICY 세부 시나리오 지침이 붙는다."""
+class AnswerPromptTests(unittest.IsolatedAsyncioTestCase):
+    """세부 지침은 answers.py가 붙이므로 핸들러는 context.system_prompt를 그대로 쓴다."""
 
-    def test_detail_prompt_is_appended_to_common_system_prompt(self) -> None:
-        prompt = fee_policy.fee_policy_answer_system_prompt(
-            "공통 시스템 프롬프트", ["FEE_CONVERSION_CRITERIA"]
+    async def test_context_system_prompt_is_used_as_is(self) -> None:
+        llm = FakeLlm({"더원": _found(1)})
+        execution = await _terminal(scope="CARD_FEE", card_names=["더원"])
+        output = await fee_policy_document_rag_output(
+            _rag_context(execution=execution, llm=llm)
         )
-        self.assertTrue(prompt.startswith("공통 시스템 프롬프트"))
-        self.assertIn("## FEE_POLICY/FEE_CONVERSION_CRITERIA 답변 지침", prompt)
-        self.assertIn("FEE_CONVERSION_CRITERIA 답변 작성", prompt)
-
-    def test_unknown_detail_keeps_only_common_prompt(self) -> None:
-        self.assertEqual(
-            fee_policy.fee_policy_answer_system_prompt("공통", ["UNKNOWN"]),
-            "공통",
-        )
+        async for _ in output.answer:
+            pass
+        self.assertEqual(llm.answer_system_prompts, ["테스트 시스템 프롬프트"])

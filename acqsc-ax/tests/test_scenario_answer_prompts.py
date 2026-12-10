@@ -74,14 +74,14 @@ class ScenarioAnswerPromptTests(unittest.TestCase):
         )
 
     def test_rag_handlers_do_not_append_detail_prompts_twice(self):
-        from app.mcp.scenarios.fee_policy import fee_policy_answer_system_prompt
         from app.mcp.scenarios.product_guide import product_guide_answer_prompt
 
         bundle = AnswerPromptLoader().load()
+        # FEE_POLICY 핸들러는 context.system_prompt를 그대로 쓰므로 세부 지침은
+        # system_for에서 한 번만 붙는다.
         fee_base = bundle.system_for("FEE_POLICY", ["FEE_CONVERSION_CRITERIA"])
-        fee_prompt = fee_policy_answer_system_prompt(fee_base, ["FEE_CONVERSION_CRITERIA"])
         detail = bundle.scenario_prompts["FEE_POLICY"]["FEE_CONVERSION_CRITERIA"]
-        self.assertEqual(fee_prompt.count(detail), 1)
+        self.assertEqual(fee_base.count(detail), 1)
 
         codes = ["CARD_ANNUAL_FEE", "CARD_BENEFIT_GUIDE"]
         pg_base = bundle.system_for("PRODUCT_GUIDE", codes)

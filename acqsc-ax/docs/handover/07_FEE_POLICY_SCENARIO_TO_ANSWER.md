@@ -242,7 +242,7 @@ FOUND가 있을 때 답변 LLM에 넘기는 행은 다음과 같다.
 
 `모집인 유치조직`은 terminal의 `fee_policy_lookup.sales_org_label`에서 읽는다. 값이 없으면 일반SC다.
 
-system 메시지는 공통 `context.system_prompt` 뒤에 `## FEE_POLICY/FEE_CONVERSION_CRITERIA 답변 지침`과 [fee_conversion_criteria.md](../../prompts/answer-generation/v1/rag/fee_policy/fee_conversion_criteria.md)를 붙인 것이다(공통 `answers.py`의 `AnswerPromptBundle.system_for()`가 manifest `scenario_answer_prompts.FEE_POLICY`로 이미 붙여 넘긴다. `fee_policy_answer_system_prompt()`는 같은 지침이 이미 들어 있으면 다시 붙이지 않는다). 지침의 핵심은 다음과 같다.
+system 메시지는 `context.system_prompt`를 그대로 쓴다. 이 값은 공통 `answers.py`의 `AnswerPromptBundle.system_for()`가 공통 RAG 시스템 프롬프트 뒤에 `## FEE_POLICY/FEE_CONVERSION_CRITERIA 답변 지침`과 [fee_conversion_criteria.md](../../prompts/answer-generation/v1/rag/fee_policy/fee_conversion_criteria.md)를 manifest `scenario_answer_prompts.FEE_POLICY` 기준으로 붙여 넘긴 것이다. human 메시지에는 마스터 보정 질문, 현재 요청 사용자 정보, 모집인 유치조직, 세부 시나리오 검색 질문·키워드, 이전 대화 이력, 문서 JSON이 순서대로 들어간다. 답변 LLM 토큰 사용량과 소요시간은 `[ANSWER] 답변 LLM 완료` 로그로, 스트리밍 종료는 `[ANSWER] 답변 스트리밍 종료` 로그로 남는다. 지침의 핵심은 다음과 같다.
 
 | 유치조직 | 판매가능 상품 표 컬럼 |
 |---|---|
