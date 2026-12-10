@@ -174,3 +174,14 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
 - **다음 모델 전달사항**:
   - 내부망 사진에서 이 함수의 재검색 판단 로그는 `[SUBAGNET] [MCP] 재검색 판단 | 에이전트 : %s | 본문글자수 : %d | 임계값 : %d | 1차전체성공 : %s | 이미2차 : %s | 재검색 : %s` 한 줄 형식으로 바뀌어 있으나, 인자 부분(1229행 이후)이 사진에 없어 반영하지 않음. 이 함수 1225행 이후 사진을 받으면 로그를 맞출 것.
   - `_stream_tablet_answer()`는 documents[0]만 쓰므로 2차(chunk 30건) 결과 중 첫 chunk만 답변에 들어간다.
+
+### [2026-12-10 06:50] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / ccr-72e4a631-hvl1qj
+- **수행 내용**:
+  - `app/mcp/scenarios/product_guide.py` 56~857행을 내부망 사진 기준으로 맞춤(1~55행은 사용자 확인상 동일). 858행 이후는 사진을 받기 전이라 기존 코드 유지.
+  - 바뀐 점: `perf_counter`·`collect_llm_usage` import, `_ANSWER_HINT_PARAMETERS`에 `card_brand` 추가, `ANSWER_PROMPT_MANIFEST_KEY` 주석 문구, `product_guide_card_search()` 로그를 `[SUBAGENT] [MCP]` 형식으로 바꾸고 1차·재조회 반환 로그를 새 함수 `_log_search_return()`으로 남김(재조회 실패 경고 로그 제거), `_retry_card_title()`에 후보 판정 소요시간 로그 추가·판정 제목이 후보에 없을 때 경고 로그 제거, `product_search_payload()`가 `{"data": [결과]}` 형태를 풀어서 읽음.
+  - `docs/handover/08_PRODUCT_GUIDE_SCENARIO_TO_ANSWER.md` 1차 조회·재조회 로그 설명과 `product_search_payload` 설명 갱신.
+- **확인 / 테스트 결과**: 사진의 줄 번호(57, 82, 192, 203, 222, 338, 360, 366, 389, 392, 394, 416, 438, 462, 468, 559, 590, 611, 668, 675, 685, 700, 726, 771, 801, 807, 821, 843, 857)가 모두 일치. `import app.api` 정상. 전체 507 passed / 21 failed — 실패는 작업 전 기준선과 동일.
+- **다음 모델 전달사항**:
+  - product_guide.py 858행 이후 사진을 받으면 이어서 맞출 것. 현재 `collect_llm_usage`는 import만 되어 있고 아직 쓰이지 않음(뒷부분에서 쓰일 것으로 보임).
+  - 내부망 `_log_search_return()` 정의 앞뒤에 빈 줄이 하나뿐(PEP8 두 줄 아님) — 사진 그대로 둠.

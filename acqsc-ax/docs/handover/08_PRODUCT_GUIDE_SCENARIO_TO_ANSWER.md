@@ -211,7 +211,7 @@ answers.prepare는 실패·결과 개수 불일치를 오류로 처리하고, MC
 
 | 순서 | 함수 | 하는 일 |
 |---|---|---|
-| 1 | product_search_payload | object가 아니거나 `error`가 있거나 조회상태가 문자열이 아니면 사용 불가. 하나라도 사용 불가면 batch 전체가 `MCP_SAFE_ERROR_MESSAGE` |
+| 1 | product_search_payload | 결과에 `조회상태`가 없고 `data`가 한 건짜리 list(또는 object)면 그 안의 결과를 꺼내 쓴다(내부망 추출기가 `{"data": [결과]}`로 감싸기 때문). object가 아니거나 `error`가 있거나 조회상태가 문자열이 아니면 사용 불가. 하나라도 사용 불가면 batch 전체가 `MCP_SAFE_ERROR_MESSAGE` |
 | 2 | drop_legacy_notices | 예전 MCP 결과에 `확인사항`이 있으면 통째로 제거 |
 | 3 | hide_search_only_card_names | 일부확인일 때 사용자가 적지 않은 영문 검색용 카드명을 숨김 |
 | 4 | _filter_irrelevant_benefits | 혜택 관련성 판정 LLM으로 질문과 무관한 혜택·카드 제거 |
@@ -374,70 +374,31 @@ if single.agent_code == "PRODUCT_GUIDE":
 
 ### 1차 조회 요청·반환
 
-**파일:** product_guide.py, `product_guide_card_search()`. 기존 `======== 카드상품 조회 실행` 로그를 교체하고 1차 `context.call` 전후에 시간을 잰다.
+**파일:** product_guide.py, `product_guide_card_search()`. 내부망 코드와 같이 이미 반영되어 있다. 조회 전에 인자 개수를 남기고, 1차 `context.call` 전후 시간을 `_log_search_return()`으로 남긴다.
 
 ```python
 logger.info(
-    "[MCP] 카드상품 조회 시작 | 세부시나리오=%s | 카드명수=%d | 혜택어수=%d | 전체혜택본문=%s | 인자키=%s",
-    detail_code,
-    len(arguments["card_names"]),
-    len(arguments["benefit_keywords"]),
-    arguments["all_benefits"],
-    sorted(arguments),
+    "[SUBAGENT] [MCP] 카드 상품 조회 결과 | 에이전트=PRODUCT_GUIDE | 세부시나리오=%s |"
+    " 카드명개수=%s | 혜택어개수=%d",
+    ...
 )
 search_started = perf_counter()
-first = await context.call(
-    step_code=PRODUCT_SEARCH_STEP_CODE,
-    tool_name=PRODUCT_SEARCH_TOOL_NAME,
-    arguments=arguments,
-)
-first_payload = product_search_payload(first)
-logger.info(
-    "[MCP] 카드상품 조회 반환 | 세부시나리오=%s | 결과=%s | 조회상태=%s | 카드수=%d | 혜택수=%d | 소요시간=%.3f초",
-    detail_code,
-    first.outcome,
-    first_payload.get("조회상태") if first_payload else "사용불가",
-    len(first_payload.get("카드") or []) if first_payload else 0,
-    len(first_payload.get("혜택") or []) if first_payload else 0,
-    perf_counter() - search_started,
-)
+first = await context.call(...)
+_log_search_return("카드상품 조회 반환", detail_code, first, search_started)
 ```
+
+`_log_search_return()`은 `[MCP] <제목> | 에이전트=PRODUCT_GUIDE | 세부시나리오 | 결과 | 업무코드 | 조회상태 | 카드수 | 후보수 | 소요시간` 한 줄을 남긴다. 결과 JSON을 읽지 못하면 조회상태는 `도구오류`로 찍힌다.
 
 ### 카드명 후보 재조회
 
-**파일:** 같은 함수. 기존 `======== 카드상품 후보 제목으로 재조회`를 교체하고 재조회 호출 전후에 시간을 잰다.
+**파일:** 같은 함수와 `_retry_card_title()`. 이미 반영되어 있다.
 
-```python
-logger.info(
-    "[MCP] 카드명 후보 재조회 | 세부시나리오=%s | 질문카드명=%s | 재조회카드명=%s",
-    detail_code,
-    arguments["card_names"],
-    retry_title,
-)
-retry_started = perf_counter()
-retried = await context.call(...)  # 기존 호출 유지
-retried_payload = product_search_payload(retried)
-logger.info(
-    "[MCP] 카드명 재조회 반환 | 세부시나리오=%s | 결과=%s | 조회상태=%s | 소요시간=%.3f초",
-    detail_code,
-    retried.outcome,
-    retried_payload.get("조회상태") if retried_payload else "사용불가",
-    perf_counter() - retry_started,
-)
-```
+- 후보 판정 LLM 호출 뒤 `[ANSWER] 카드명 후보 판정 | 에이전트=PRODUCT_GUIDE | 후보수 | 선택있음 | 소요시간`을 남긴다.
+- 판정 제목이 없으면 `[SUBAGENT] [MCP] 카드상품 후보 재조회 안 함 | ... | 사유=같은 이름 후보가 하나가 아님`을 남긴다. 판정 제목이 후보에 없거나 질문 카드명과 같으면 로그 없이 재조회하지 않는다.
+- 재조회하면 `[SUBAGENT] [MCP] 카드상품 후보 재조회 | 에이전트 : PRODUCT_GUIDE | 세부시나리오 | 질문카드명 | 재조회카드명`을 남기고, 호출 뒤 `_log_search_return("카드상품 재조회 반환", ...)`을 남긴다.
+- 재조회 결과를 읽지 못하면 별도 경고 없이 1차 결과(후보 되묻기)로 돌아간다.
 
-**파일:** 같은 파일, `_retry_card_title()`의 `selected = await _card_name_candidate_selector.select(...)` 다음. 재조회하지 않은 이유를 확인할 때 쓴다.
-
-```python
-logger.info(
-    "[SUBAGENT] 카드명 후보 판정 | 질문카드명수=%d | 후보수=%d | 판정제목=%s",
-    len(card_names),
-    len(candidates),
-    text(selected) or "없음",
-)
-```
-
-판정기가 등록되지 않은 로컬 환경에서는 이 로그에 도달하지 않는 것이 정상이다.
+판정기가 등록되지 않은 로컬 환경에서는 후보 판정 로그에 도달하지 않는 것이 정상이다.
 
 ### 결과 정리와 혜택 판정
 

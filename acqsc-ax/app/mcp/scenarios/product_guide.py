@@ -54,6 +54,7 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Protocol
+from time import perf_counter
 
 import yaml
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -73,6 +74,7 @@ from app.observability import (
     create_llm_usage_callback,
     log_failure_diagnostic,
     logger,
+    collect_llm_usage,
 )
 from app.streaming import split_text
 from app.subagents.fixed_responses import get_rag_fixed_response
@@ -198,6 +200,7 @@ _ANSWER_HINT_PARAMETERS = (
     "fee_max",
     "fee_order",
     "extreme_only",
+    "card_brand",
 )
 
 # 카드 조회 결과는 조건 판단을 도구가 끝낸 근거 JSON 이다. 범용 answerability LLM 은
@@ -216,7 +219,7 @@ CARD_NAME_RETRY_PROMPT_MANIFEST_KEY = "card_name_retry_prompt"
 # 서브에이전트 manifest 에서 혜택 관련성 판정 프롬프트 경로를 담는 키.
 BENEFIT_RELEVANCE_PROMPT_MANIFEST_KEY = "benefit_relevance_prompt"
 # answer-generation manifest 에서 "에이전트 → 세부 시나리오 코드 → md 경로"를 담는 키.
-# 공통 답변 서비스(app/answers.py)가 읽는 키와 같다.
+# 내부망 manifest 의 키 이름이 다르면 이 한 줄만 바꾼다.
 ANSWER_PROMPT_MANIFEST_KEY = "scenario_answer_prompts"
 PRODUCT_GUIDE_AGENT_CODE = "PRODUCT_GUIDE"
 
@@ -348,21 +351,19 @@ async def product_guide_card_search(
         fallback_query=context.refined_query,
     )
     logger.info(
-        "======== 카드상품 조회 실행\n"
-        "세부시나리오=%s\nMCP도구=%s\n카드명개수=%d\n혜택어개수=%d\n"
-        "전체혜택본문=%s\nMCP인자키=%s",
+        "[SUBAGENT] [MCP] 카드 상품 조회 결과 | 에이전트=PRODUCT_GUIDE | 세부시나리오=%s |"
+        " 카드명개수=%s | 혜택어개수=%d",
         detail_code,
-        PRODUCT_SEARCH_TOOL_NAME,
         len(arguments["card_names"]),
         len(arguments["benefit_keywords"]),
-        arguments["all_benefits"],
-        sorted(arguments),
     )
+    search_started = perf_counter()
     first = await context.call(
         step_code=PRODUCT_SEARCH_STEP_CODE,
         tool_name=PRODUCT_SEARCH_TOOL_NAME,
         arguments=arguments,
     )
+    _log_search_return("카드상품 조회 반환", detail_code, first, search_started)
     # action 재진입 등으로 handler 가 다시 돌면 재조회도 원장에서 그대로 꺼낸다
     # (후보 판정 LLM 을 다시 부르지 않는다).
     restored_retry = context.checkpoint(PRODUCT_SEARCH_RETRY_STEP_CODE)
@@ -373,26 +374,44 @@ async def product_guide_card_search(
         return first
     retry_arguments = {**arguments, "card_names": [retry_title]}
     logger.info(
-        "======== 카드상품 후보 제목으로 재조회\n"
-        "세부시나리오=%s\n질문카드명=%s\n재조회카드명=%s",
+        "[SUBAGENT] [MCP] 카드상품 후보 재조회 | 에이전트 : PRODUCT_GUIDE | "
+        "세부시나리오=%s | 질문카드명=%s | 재조회카드명=%s",
         detail_code,
         arguments["card_names"],
         retry_title,
     )
+    retry_started = perf_counter()
     retried = await context.call(
         step_code=PRODUCT_SEARCH_RETRY_STEP_CODE,
         tool_name=PRODUCT_SEARCH_TOOL_NAME,
         arguments=retry_arguments,
     )
+    _log_search_return("카드상품 재조회 반환", detail_code, retried, retry_started)
     if product_search_payload(retried) is None:
-        # 재조회가 도구 오류면 1차 결과(확인필요 → 후보 되묻기)로 답한다.
-        logger.warning(
-            "======== 카드상품 재조회 실패 — 1차 후보로 되묻기\n세부시나리오=%s",
-            detail_code,
-        )
         return first
     return retried
 
+def _log_search_return(
+    title: str,
+    detail_code: str,
+    execution: McpExecutionResult,
+    started: float,
+) -> None:
+    """카드상품 조회 한 번의 반환 상태·소요시간을 한 줄로 남긴다."""
+
+    payload = product_search_payload(execution)
+    logger.info(
+        "[MCP] %s | 에이전트=PRODUCT_GUIDE | 세부시나리오=%s | 결과=%s | "
+        "업무코드=%s | 조회상태=%s | 카드수=%s | 후보수=%d | 소요시간=%.3f초",
+        title,
+        detail_code,
+        execution.outcome,
+        execution.business_code,
+        text(payload.get("조회상태")) if payload is not None else "도구오류",
+        payload.get("카드총건수") if payload is not None else None,
+        len(payload.get("카드명후보") or []) if payload is not None else 0,
+        perf_counter() - started,
+    )
 
 async def _retry_card_title(
     first: McpExecutionResult,
@@ -416,27 +435,29 @@ async def _retry_card_title(
     )
     if not card_names or not candidates:
         return None
+    select_started = perf_counter()
     selected = await _card_name_candidate_selector.select(
         question=text(arguments.get("query")),
         card_names=card_names,
         candidates=candidates,
     )
+    logger.info(
+        "[ANSWER] 카드명 후보 판정 | 에이전트=PRODUCT_GUIDE | 후보수=%d | "
+        "선택있음=%s | 소요시간=%.3f초",
+        len(candidates),
+        bool(text(selected)),
+        perf_counter() - select_started,
+    )
     title = text(selected)
     if not title:
         logger.info(
-            "======== 카드상품 후보 재조회 안 함\n사유=같은 이름 후보가 하나가 아님\n"
-            "질문카드명=%s\n후보=%s",
+            "[SUBAGENT] [MCP] 카드상품 후보 재조회 안 함 | 에이전트=PRODUCT_GUIDE | "
+            "사유=같은 이름 후보가 하나가 아님 | 질문카드명=%s | 후보=%s",
             card_names,
             candidates,
         )
         return None
     if title not in candidates or title in card_names:
-        logger.warning(
-            "======== 카드상품 후보 재조회 안 함\n사유=판정 제목이 후보에 없음\n"
-            "판정제목=%s\n후보=%s",
-            title,
-            candidates,
-        )
         return None
     return title
 
@@ -646,7 +667,6 @@ class BenefitRelevanceDecision(BaseModel):
 
 def question_method_of(parameters: Mapping[str, Any]) -> str:
     """서브에이전트 ``benefit_method`` → 질문 방식(할인/적립/둘다/무관)."""
-
     return _BENEFIT_METHOD_QUESTION_METHODS.get(
         text(parameters.get("benefit_method")).upper(), "무관"
     )
@@ -784,6 +804,13 @@ def product_search_payload(execution: McpExecutionResult) -> Mapping[str, Any] |
     raw_result = execution.result
     if not isinstance(raw_result, Mapping):
         return None
+    # 내부망 추출기는 도구 결과를 {"data" : [결과]} 로 감싼다.
+    if "조회상태" not in raw_result:
+        rows = raw_result.get("data")
+        if isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], Mapping):
+            raw_result = rows[0]
+        elif isinstance(rows, Mapping):
+            raw_result = rows
     if raw_result.get("error") is not None:
         return None
     if not isinstance(raw_result.get("조회상태"), str):
