@@ -115,7 +115,7 @@ filter 문자열에는 실제 역슬래시가 없다. 원시 HTTP JSON에서 보
 
 반환 dict 키(`detail_character_counts`, `total_character_count`, `character_threshold`, `all_first_searches_succeeded`, `already_second`, `should_search_again`)는 QUALIFICATION·RP의 판단 함수와 같은 형태다.
 
-**주의(현재 저장소 상태):** graph의 `_apply_rag_batch_second_search()`는 아직 agent_code가 QUALIFICATION·RP일 때만 판단 함수를 호출한다. 이 저장소에서는 TABLET의 2차 판단 함수가 graph에 연결되어 있지 않아 TABLET은 항상 1차 결과만 사용한다. 내부망처럼 2차 검색을 쓰려면 graph의 해당 분기에 TABLET(`tablet.tablet_second_search_decision`, `tablet.tablet_document_character_count`)을 추가해야 한다.
+graph의 `_apply_rag_batch_second_search()`는 agent_code가 TABLET이면 `tablet.tablet_second_search_decision()`과 `tablet.tablet_document_character_count`를 호출한다. 판단 결과 2차 검색이 필요하면 `TABLET_DOCUMENT_SEARCH_SECOND`(chunk 30건)를 실행한다. 단, `_stream_tablet_answer()`는 `documents[0]`의 본문만 LLM에 넣으므로 2차 결과 중 첫 chunk만 답변에 쓰인다.
 
 ## MCP 결과가 답변 서비스로 넘어가는 과정
 

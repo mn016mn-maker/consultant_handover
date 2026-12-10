@@ -158,7 +158,7 @@ RAG output handler는 세부시나리오당 terminal 하나만 받는다. 판매
 
 ## 2차 검색이 없는 이유
 
-graph의 `_apply_rag_batch_second_search()`는 QUALIFICATION·RP만 판단한다. FEE_POLICY는 문서 전체를 가져오므로 summary/full 단계를 나눌 이유가 없다. 재검색 판단·2차 결과 선택 로그가 없는 것이 정상이다.
+graph의 `_apply_rag_batch_second_search()`는 QUALIFICATION·RP·TABLET만 판단한다. FEE_POLICY는 문서 전체를 가져오므로 summary/full 단계를 나눌 이유가 없다. 재검색 판단·2차 결과 선택 로그가 없는 것이 정상이다.
 
 ## 카드 행 선택 — LLM은 번호만, 코드가 원문을 자른다
 

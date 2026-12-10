@@ -19,7 +19,7 @@ from app.mcp.client import EmptyMcpToolExecutor, McpToolExecutor
 from app.mcp.models import MCP_SAFE_ERROR_MESSAGE, McpExecutionResult
 from app.mcp.result_adapters import adapt_mcp_result
 from app.mcp.scenario_runtime import ScenarioMcpHandlerContext
-from app.mcp.scenarios import qualification, rp
+from app.mcp.scenarios import qualification, rp, tablet
 from app.mcp.scenarios.registry import (
     get_scenario_handler_spec,
     run_scenario_handler,
@@ -1281,7 +1281,7 @@ class MasterIntentGraph:
         """
 
         agent_code = subagent.agent_code.strip().upper()
-        if agent_code not in {"QUALIFICATION", "RP"}:
+        if agent_code not in {"QUALIFICATION", "RP", "TABLET"}:
             return
 
         bindings: list[tuple[int, Any, int, McpExecutionResult, Any]] = []
@@ -1323,6 +1323,11 @@ class MasterIntentGraph:
                 decision_input
             )
             character_counter = qualification.qualification_document_character_count
+        elif agent_code == "TABLET":
+            decision = tablet.tablet_second_search_decision(
+                decision_input
+            )
+            character_counter = tablet.tablet_document_character_count
         else:
             decision = rp.rp_second_search_decision(decision_input)
             character_counter = rp.rp_document_character_count

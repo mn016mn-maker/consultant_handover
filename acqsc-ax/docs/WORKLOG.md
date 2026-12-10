@@ -163,3 +163,14 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
   - `_result_rows()`가 결과 없음일 때 `0`을 반환하면 `_resolve_item_rows()`의 리스트 컴프리헨션에서 TypeError가 난다. 현재는 `fee_policy_document_rag_output()`이 result None을 먼저 걸러 실제로는 타지 않음.
   - `_stream_fee_policy_answer()` finally 로그의 인자 들여쓰기가 어긋나 있으나 동작에는 영향 없음(내부망 그대로).
   - 판매가능 상품 문서번호 `ULD_2026000217…` 자릿수는 사용자 재확인 대기.
+
+### [2026-12-10 06:30] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / ccr-72e4a631-hvl1qj
+- **수행 내용**:
+  - `app/graph.py` `_apply_rag_batch_second_search()`에 내부망 사진대로 TABLET 분기 추가: 대상 집합에 `"TABLET"` 추가, `elif agent_code == "TABLET"`에서 `tablet.tablet_second_search_decision()` / `tablet.tablet_document_character_count` 사용, import에 `tablet` 추가.
+  - `docs/handover/09`, `07`의 2차 검색 연결 설명 갱신.
+  - 사용자 확인: 판매가능 상품 문서번호 `ULD_2026000217…` 맞음.
+- **확인 / 테스트 결과**: `import app.api` 정상. 전체 507 passed / 21 failed — 실패는 작업 전 기준선과 동일.
+- **다음 모델 전달사항**:
+  - 내부망 사진에서 이 함수의 재검색 판단 로그는 `[SUBAGNET] [MCP] 재검색 판단 | 에이전트 : %s | 본문글자수 : %d | 임계값 : %d | 1차전체성공 : %s | 이미2차 : %s | 재검색 : %s` 한 줄 형식으로 바뀌어 있으나, 인자 부분(1229행 이후)이 사진에 없어 반영하지 않음. 이 함수 1225행 이후 사진을 받으면 로그를 맞출 것.
+  - `_stream_tablet_answer()`는 documents[0]만 쓰므로 2차(chunk 30건) 결과 중 첫 chunk만 답변에 들어간다.
