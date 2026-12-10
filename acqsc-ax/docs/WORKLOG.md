@@ -137,3 +137,16 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
   - `_stream_tablet_answer()`는 documents[0]의 content만 LLM에 넣는다. 2차(chunk 30건)를 연결하면 나머지 chunk가 빠진다.
   - tablet.py의 `_NO_DOCUMENTS_ANSWER`/`_NOT_ANSWERABLE_ANSWER`와 fixed_responses.py의 TABLET RAG·무데이터 문구가 서로 다르다.
   - `split_text` import는 사용되지 않음(내부망 그대로).
+
+### [2026-12-10 16:00] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / ccr-72e4a631-hvl1qj
+- **수행 내용**:
+  - `app/mcp/scenarios/fee_policy.py` 1~812행(파일 docstring부터 `_document_type()`까지)을 사용자가 보낸 내부망 사진 기준으로 맞춤. 813행 이후(카드 행 선택·전처리·RAG output·스트리밍)는 아직 사진을 받지 못해 기존 코드 유지.
+  - 바뀐 점: `perf_counter`·`collect_llm_usage` import 추가, 판매가능 상품 문서번호 `ULD_2026000241…` → `ULD_2026000217…`(일반/제휴/복합 1·2·3), `dense_weight` 문자열 "0.5" → 실수 0.5, `top_k` 문자열 → 정수 1, `get_recruiter_info` arguments에서 bearerToken 제거, 유치조직 판정·모집인정보 반환·문서 검색 시작/반환 로그를 `[SUBAGENT] [MCP]` 형식 + 소요시간으로 교체, `fee_policy_document_search()`의 `조회 분기 판정` 로그 제거, `_result_rows()`가 결과 없음일 때 `0` 반환(내부망 그대로).
+  - 내부망 1~812행에 없는 `ANSWER_PROMPT_MANIFEST_KEY` 상수를 제거하고, 813행 이후 사용처는 문자열 `"scenario_answer_prompts"`로 바꿈.
+  - `tests/test_fee_policy_scenarios.py` top_k 기대값을 정수로 변경. `docs/handover/07_FEE_POLICY_SCENARIO_TO_ANSWER.md` 문서번호·인자·bearerToken·로그 안내 갱신.
+- **확인 / 테스트 결과**: 사진의 함수·상수 시작 줄 번호(69, 150, 262, 341, 413, 631, 683, 757, 810 등)가 모두 일치. FEE_POLICY 테스트 45건 통과. 전체 508 passed / 21 failed — 실패는 작업 전 기준선과 동일.
+- **다음 모델 전달사항**:
+  - fee_policy.py 813행 이후 내부망 사진을 받으면 같은 방식으로 이어 맞출 것.
+  - `_result_rows()`가 `0`을 돌려주면 `_labeled_rows()`(for 문)와 `_resolve_item_rows()`에서 TypeError가 난다. 결과 None은 보통 앞 단계에서 걸러지지만 확인 필요.
+  - 사진 3장(83~125행)은 흐려서 판매가능 상품 문서번호 `ULD_20260002170000000001~3_00`의 자릿수를 사용자에게 재확인 받을 것.

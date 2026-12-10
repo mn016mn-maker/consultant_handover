@@ -507,7 +507,7 @@ class SearchArgumentContractTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(arguments["name"], FEE_POLICY_SEARCH_NAME)
                 self.assertEqual(arguments["columns"], FEE_POLICY_SEARCH_COLUMNS)
-                self.assertEqual(arguments["top_k"], str(FEE_POLICY_SEARCH_TOP_K))
+                self.assertEqual(arguments["top_k"], FEE_POLICY_SEARCH_TOP_K)
                 self.assertEqual(
                     arguments["dense_weight"], FEE_POLICY_SEARCH_DENSE_WEIGHT
                 )

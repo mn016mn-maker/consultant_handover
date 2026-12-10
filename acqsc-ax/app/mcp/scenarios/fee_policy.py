@@ -48,6 +48,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
+from time import perf_counter
 
 import yaml
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -60,7 +61,7 @@ from app.mcp.scenarios.contracts import (
     ScenarioRagOutputContext,
 )
 from app.mcp.scenarios.helpers import text
-from app.observability import log_failure_diagnostic, logger
+from app.observability import log_failure_diagnostic, logger, collect_llm_usage
 from app.streaming import split_text
 from app.subagents.fixed_responses import get_rag_fixed_response
 
@@ -109,11 +110,11 @@ SPECIALIZED_FEE_DOCUMENT_ID = "ULD_20260001940000000003_00"
 
 PRODUCT_DOCUMENT_ID_BY_ORG_TYPE_CODE: dict[str, str] = {
     # 일반SC 판매가능 상품.xlsx
-    GENERAL_ORG_TYPE_CODE: "ULD_20260002410000000001_00",
+    GENERAL_ORG_TYPE_CODE: "ULD_20260002170000000001_00",
     # 제휴SC 판매가능 상품.xlsx
-    AFFILIATE_ORG_TYPE_CODE: "ULD_20260002410000000002_00",
+    AFFILIATE_ORG_TYPE_CODE: "ULD_20260002170000000002_00",
     # 복합SC 판매가능 상품.xlsx
-    COMPOSITE_ORG_TYPE_CODE: "ULD_20260002410000000003_00",
+    COMPOSITE_ORG_TYPE_CODE: "ULD_20260002170000000003_00",
 }
 # 특화는 전용 판매가능 상품 문서가 없고 일반SC 판매가능 상품 문서를 사용한다.
 SPECIALIZED_PRODUCT_DOCUMENT_ID = PRODUCT_DOCUMENT_ID_BY_ORG_TYPE_CODE[
@@ -169,7 +170,7 @@ FEE_POLICY_SEARCH_TOOL_NAME = "databricks_search_vdb"
 # top_k는 문자열, columns는 콤마로 구분한 단일 문자열이다.
 FEE_POLICY_SEARCH_NAME = "msl001_search_hybrid"
 FEE_POLICY_SEARCH_COLUMNS = "cnk_id, doc_id, tit_nm, orn_nm, cnk_cn"
-FEE_POLICY_SEARCH_DENSE_WEIGHT = "0.5"
+FEE_POLICY_SEARCH_DENSE_WEIGHT = 0.5
 
 # output_type=doc은 chunk가 아니라 문서 전체 본문을 돌려준다. 그래서 조회
 # 건수는 문서 한 건으로 고정이며 top_k를 올려도 더 가져올 내용이 없다.
@@ -221,9 +222,6 @@ FEE_POLICY_PRODUCT_NAME_COLUMNS: tuple[str, ...] = ("상품명", "카드명", "�
 # 카드 행 선택 LLM의 시스템 프롬프트. 활성 answer-generation 버전 폴더 기준
 # 상대 경로다.
 FEE_POLICY_CARD_SELECTION_PROMPT = "rag/fee_policy/card_row_selection.md"
-# 세부 시나리오 답변 지침(fee_conversion_criteria.md)을 등록한 manifest 키다.
-# 공통 답변 서비스(app/answers.py)가 읽는 키와 같다.
-ANSWER_PROMPT_MANIFEST_KEY = "scenario_answer_prompts"
 _ANSWER_PROMPT_ROOT = (
     Path(__file__).resolve().parents[3] / "prompts" / "answer-generation"
 )
@@ -350,19 +348,26 @@ async def _resolve_org_selection(
     )
     if not RECRUITER_INFO_ENABLED:
         logger.info(
-            "======== 수수료기준 유치조직 판정\n"
-            "모집인정보MCP=비활성\n사번유치조직구분코드=%s",
+            "[SUBAGENT] [MCP] 유치조직 판정 | 에이전트=FEE_POLICY | 모집인정보MCP=비활성 | "
+            "사번유치조직구분코드=%s",
             recruitment_org_type_code or "없음",
         )
         return _org_selection_from_employee_number(recruitment_org_type_code)
 
+    recruiter_started = perf_counter()
     recruiter_info_result = await context.call(
         step_code=RECRUITER_INFO_STEP_CODE,
         tool_name=RECRUITER_INFO_TOOL_NAME,
         arguments={
             "atrRgno": text(context.employee_id),
-            "bearerToken": text(context.request_context.get("access_token")),
         },
+    )
+    logger.info(
+        "[SUBAGENT] [MCP] 모집인정보 반환 | 에이전트=FEE_POLICY | 결과=%s | 업무코드=%s | "
+        "소요시간=%.3f초",
+        recruiter_info_result.outcome,
+        recruiter_info_result.business_code,
+        perf_counter() - recruiter_started,
     )
     if not recruiter_info_result.succeeded or (
         recruiter_info_result.outcome == "ERROR"
@@ -370,9 +375,8 @@ async def _resolve_org_selection(
         # 모집인 정보를 확인하지 못하면 특화로 구분하지 않는다. 답변을 막지
         # 않고 사번 기준 문서로 검색을 이어간다.
         logger.info(
-            "======== 수수료기준 유치조직 판정\n"
-            "모집인정보MCP결과=%s\n특화여부=아니오(조회 실패)\n"
-            "사번유치조직구분코드=%s",
+            "[SUBAGENT] [MCP] 유치조직 판정 | 에이전트=FEE_POLICY | 모집인정보MCP결과=%s | "
+            "특화여부=아니오(조회 실패) | 사번유치조직구분코드=%s",
             recruiter_info_result.outcome,
             recruitment_org_type_code or "없음",
         )
@@ -381,9 +385,9 @@ async def _resolve_org_selection(
     recruiter_info = extract_recruiter_info(recruiter_info_result)
     specialized = is_specialized_recruiter(recruiter_info)
     logger.info(
-        "======== 수수료기준 유치조직 판정\n"
-        "모집인정보MCP결과=%s\narOgDvC=%s\narQlfEyn=%s\nagtDvC=%s\n"
-        "특화여부=%s\n사번유치조직구분코드=%s",
+        "[SUBAGENT] [MCP] 유치조직 판정 | 에이전트=FEE_POLICY | 모집인정보MCP결과=%s | "
+        "arOgDvC=%s | arQlfEyn=%s | agtDvC=%s | 특화여부=%s | "
+        "사번유치조직구분코드=%s",
         recruiter_info_result.outcome,
         recruiter_info.get("arOgDvC") or "없음",
         recruiter_info.get("arQlfEyn") or "없음",
@@ -642,31 +646,38 @@ async def _search_document(
         "name": FEE_POLICY_SEARCH_NAME,
         "query": query,
         "columns": FEE_POLICY_SEARCH_COLUMNS,
-        "top_k": text(FEE_POLICY_SEARCH_TOP_K),
+        "top_k": FEE_POLICY_SEARCH_TOP_K,
         "dense_weight": FEE_POLICY_SEARCH_DENSE_WEIGHT,
         "filter": fee_policy_document_filter(document_id),
         "output_type": FEE_POLICY_SEARCH_OUTPUT_TYPE,
     }
+
     logger.info(
-        "======== %s 검색 실행\n"
-        "MCP도구=%s\n검색명=%s\n문서선택사유=%s\n문서번호=%s\n"
-        "output_type=%s\n조회건수=%d\n검색질문길이=%d\nMCP인자키=%s\n"
-        "filter와 arguments 본문로그=생략",
+        "[SUBAGENT] [MCP] 문서 검색 시작 | 에이전트=FEE_POLICY | 대상=%s | step=%s | "
+        "문서번호=%s | 선택사유=%s | output_type=%s | top_k=%s | 질문길이=%d",
         log_title,
-        FEE_POLICY_SEARCH_TOOL_NAME,
-        FEE_POLICY_SEARCH_NAME,
-        selection_reason,
+        step_code,
         document_id,
+        selection_reason,
         FEE_POLICY_SEARCH_OUTPUT_TYPE,
-        FEE_POLICY_SEARCH_TOP_K,
+        arguments["top_k"],
         len(query),
-        sorted(arguments),
     )
-    return await context.call(
+    search_started = perf_counter()
+    execution = await context.call(
         step_code=step_code,
         tool_name=FEE_POLICY_SEARCH_TOOL_NAME,
         arguments=arguments,
     )
+    logger.info(
+        "[SUBAGENT] [MCP] 문서 검색 반환 | 에이전트=FEE_POLICY | step=%s | 결과=%s | "
+        "업무코드=%s | 소요시간=%.3f초",
+        step_code,
+        execution.outcome,
+        execution.business_code,
+        perf_counter() - search_started,
+    )
+    return execution
 
 
 async def fee_policy_document_search(
@@ -694,18 +705,6 @@ async def fee_policy_document_search(
     query = text(parameters.get("rag_query")) or context.refined_query
 
     org = await _resolve_org_selection(context)
-    logger.info(
-        "======== 수수료기준 조회 분기 판정\n"
-        "세부시나리오=%s\n유치조직=%s\n문서선택사유=%s\n조회범위=%s\n"
-        "판매가능상품조회=%s\n수수료기준조회=%s\n카드명개수=%d",
-        detail_code,
-        org.org_type_name,
-        org.selection_reason,
-        scope,
-        "예" if product_lookup else "아니오",
-        "예" if fee_lookup else "아니오",
-        len(card_names),
-    )
 
     leading_rows: list[dict[str, Any]] = []
     if product_lookup:
@@ -763,13 +762,13 @@ def _result_rows(execution: McpExecutionResult) -> list[Mapping[str, Any]]:
     """
 
     if execution.result is None:
-        return []
+        return 0
     raw_result = execution.result
     if not isinstance(raw_result, Mapping):
-        return []
+        return 0
     rows = raw_result.get("data")
     if not isinstance(rows, list):
-        return []
+        return 0
     return [row for row in rows if isinstance(row, Mapping)]
 
 
@@ -875,11 +874,11 @@ def fee_policy_detail_prompts() -> dict[str, str]:
     manifest = yaml.safe_load(
         (version_root / "manifest.yaml").read_text(encoding="utf-8")
     )
-    mapping = (manifest.get(ANSWER_PROMPT_MANIFEST_KEY) or {}).get("FEE_POLICY")
+    mapping = (manifest.get("scenario_answer_prompts") or {}).get("FEE_POLICY")
     if not isinstance(mapping, Mapping) or not mapping:
         raise ValueError(
             "answer-generation manifest에 FEE_POLICY 세부 시나리오 답변 지침이 "
-            f"없습니다: key={ANSWER_PROMPT_MANIFEST_KEY}.FEE_POLICY"
+            f"없습니다: key={"scenario_answer_prompts"}.FEE_POLICY"
         )
     return {
         str(code).strip().upper(): (version_root / str(path))
