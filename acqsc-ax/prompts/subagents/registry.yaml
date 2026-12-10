@@ -16,8 +16,7 @@ subagents:
   PRODUCT_GUIDE:
     directory: "product-guide"
     enabled: true
-  # TABLET은 프롬프트와 구조화 출력 계약만 준비된 상태다.
-  # Python MCP/RAG handler를 구현한 뒤 enabled를 true로 바꾼다.
+  # 태블릿: app/mcp/scenarios/tablet.py (TABLET_ISSUE만 databricks_search_vdb, 나머지는 고정답변)
   TABLET:
     directory: "tablet"
-    enabled: false
+    enabled: true

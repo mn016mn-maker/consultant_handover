@@ -110,3 +110,13 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
   - 문서: `01_SYSTEM_AND_REQUEST_FLOW.md`, `10_SCENARIO_CATALOG.md`(두 업무 절 재작성), `handover/01`, `README.md` 갱신. `handover/07_FEE_POLICY…`, `08_PRODUCT_GUIDE…` 추가.
 - **확인 / 테스트 결과**: 로컬 전체 테스트 491 passed, 21 failed. 실패 21건은 작업 전에도 실패하던 테스트이며, 새로 실패한 테스트는 없음. 이번에 옮긴 두 업무 테스트는 110 passed, 1 skipped(MCP_server 연동). 사내 MCP·GenOS 연동과 `/tester`는 확인하지 못함.
 - **다음 모델 전달사항**: 사내 MCP에 `search_card_product`, `databricks_search_vdb`, `get_recruiter_info`가 있어야 함. `fee_policy.py` 상단 문서번호가 사내 값과 같은지 확인 필요. `agents/fee_policy.md`를 작업본 것으로 교체하면서 기존 분류 규칙(점수 반영 시점, 수수료 다 나와, 일반 수수료기준, 효율 수수료 차월 등)이 빠졌으므로 사내 `/tester`로 PERFORMANCE_FEE·FEE_POLICY 경계를 확인할 것. `SubagentPromptLoader`가 manifest에 없는 md도 붙이므로 product-guide v1의 `card_name_retry.md`, `benefit_relevance.md`가 서브에이전트 분류 프롬프트에도 들어감(작업본과 같은 동작). RAG 고정답변 NO_DOCUMENTS 문구는 작업본 것을 씀. QUALIFICATION·RP처럼 `MCP_NO_DATA_MESSAGE`로 맞출지는 정해지지 않음.
+
+### [2026-12-10 11:03] | Claude
+- **작업 공간 / 브랜치**: `consultant_handover/acqsc-ax` / `ccr-72e4a631-hvl1qj`
+- **수행 내용**: 별도 작업본(consultant_agent)의 TABLET 서브에이전트를 병합하고 활성화함. 이로써 6개 업무가 모두 enabled=true임.
+  - 프롬프트: `subagents/tablet/v1/system.md`, `answer-generation/v1/rag/tablet/tablet_issue.md`, `intent-classification/v1/agents/tablet.md`를 작업본 것으로 교체(사용자 결정). answer-generation manifest는 TABLET_ISSUE가 이미 등록돼 있어 바꾸지 않음. `subagents/registry.yaml`에서 TABLET enabled=true.
+  - 코드: `app/mcp/scenarios/tablet.py` 추가(수정 없음, `context.system_prompt`를 그대로 씀). `registry.py`에 `TABLET_ISSUE` 등록(`guard_each_chunk`). `fixed_responses.py`에 RAG 고정답변 2개, 고정답변 3개(GREETING_MESSAGE_CONFIRMATION, PASSWORD_CHANGE, PASSWORD_RESET), TABLET_ISSUE 무데이터 응답 추가. PASSWORD_RESET은 사용자 지정 문구: 기본·10·12 "비밀번호 초기화는 지점으로 문의 부탁드립니다.", 13 "로그인 화면에서 '비밀번호 초기화'버튼을 눌러서 진행해주세요".
+  - 테스트: `test_tablet_scenarios.py` 추가(reranker 인자 제거, PASSWORD_RESET 문구 기대값을 새 문구로 바꿈). `test_current_configuration.py` 활성 집합에 TABLET 추가.
+  - 문서: `01_SYSTEM_AND_REQUEST_FLOW.md`, `10_SCENARIO_CATALOG.md`(TABLET 절), `handover/01`, `README.md` 갱신, `handover/09_TABLET_SCENARIO_TO_ANSWER.md` 추가.
+- **확인 / 테스트 결과**: 로컬 전체 테스트 507 passed, 21 failed. 실패 21건은 작업 전에도 실패하던 테스트이며, 새로 실패한 테스트는 없음. 태블릿 테스트는 16 passed. 사내 MCP·`/tester`는 확인하지 못함.
+- **다음 모델 전달사항**: 작업본에서는 `tablet_issue.md`가 실행 경로에 연결되지 않았지만 이 저장소에서는 `system_for()`로 연결되므로, 사내 `/tester`로 FAQ 원문 그대로 답하는지 확인할 것. `agents/tablet.md` 교체로 "접수번호로 실제 접수·심사 상태 조회 → PERFORMANCE_FEE ACCESS_RESTRICTION" 규칙이 빠짐. TABLET·PRODUCT_GUIDE 서브에이전트 프롬프트의 `UNSUPPORTED` 지시는 이 저장소 출력 스키마(MATCHED만 허용)와 맞지 않음(사용자가 작업본 기준 유지로 결정). 유치조직구분코드는 api.py에서 일반이 11로 만들어지며, 11은 PASSWORD_RESET 매핑에 없어 기본 문구로 처리됨. `tablet_issue.md`가 가리키는 「특수 케이스」 절과 도구는 파일·코드에 없음(내부망 원문 그대로).

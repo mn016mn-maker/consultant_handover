@@ -1,6 +1,6 @@
 # 세부 시나리오 전체 목록과 실행 연결
 
-기준: 2026-10-28. FEE_POLICY·PRODUCT_GUIDE 절은 2026-12-10 활성화 기준으로 갱신했다. 현재 manifest, subagent registry, Python handler registry, 고정답변 표, 답변 manifest를 대조한 목록이다. 설명은 분류 지침이며 실제 LLM 평가 결과가 아니다.
+기준: 2026-10-28. FEE_POLICY·PRODUCT_GUIDE·TABLET 절은 2026-12-10 활성화 기준으로 갱신했다. 현재 manifest, subagent registry, Python handler registry, 고정답변 표, 답변 manifest를 대조한 목록이다. 설명은 분류 지침이며 실제 LLM 평가 결과가 아니다.
 
 ## 읽는 방법
 
@@ -740,11 +740,12 @@ SKT·KT·LGU+·알뜰폰의 통신/전화/휴대폰요금 자동납부 연결 �
 - 답변 prompt: [rag/product_guide/card_product_guide_search.md](../prompts/answer-generation/v1/rag/product_guide/card_product_guide_search.md)
 - 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
 
-## TABLET — 비활성
+## TABLET — 활성
 
 - manifest: [prompts/subagents/tablet/v1/manifest.yaml](../prompts/subagents/tablet/v1/manifest.yaml)
 - 활성 버전 폴더: `v1`, manifest version: `1.0.1`
 - detail 개수: 4
+- MCP 도구: `databricks_search_vdb`(TABLET_ISSUE만, FAQ 문서 doc 단위)
 
 ### 분류 프롬프트
 
@@ -766,14 +767,16 @@ SKT·KT·LGU+·알뜰폰의 통신/전화/휴대폰요금 자동납부 연결 �
 
 #### TABLET_ISSUE — 태블릿 오류 및 접수 조작 안내
 
-**현재 처리:** 실행 handler 없음 (업무 비활성으로 일반 실행되지 않음)
+**현재 처리:** 문서 RAG
 
 카드 접수 업무 화면의 오류·알림·처리 실패 해결 또는 접수 진행 중 카드·기능 변경 방법 안내
 
 - 추출 parameter: `rag_query`, `keywords`
+- 실행 handler: `tablet.tablet_document_search()`
+- rag_output_handler: `tablet.tablet_document_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
 - 답변 prompt: [rag/tablet/tablet_issue.md](../prompts/answer-generation/v1/rag/tablet/tablet_issue.md)
 - 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
-
 
 ### TABLET_FIXED_GUIDANCE — 태블릿 상태 및 비밀번호 고정 안내
 
@@ -781,29 +784,35 @@ SKT·KT·LGU+·알뜰폰의 통신/전화/휴대폰요금 자동납부 연결 �
 
 #### GREETING_MESSAGE_CONFIRMATION — 신규 안내 멘트 및 접수 상태 확인
 
-**현재 처리:** 실행 handler 없음 (업무 비활성으로 일반 실행되지 않음)
+**현재 처리:** 고정답변
 
 접수 완료 멘트의 의미 또는 현재 접수 고객의 실제 신규·기존 상태 확인
 
 - 추출 parameter: 없음
+- 기본 고정 문구: 해당 문의는 제가 안내할 수 없습니다. 지점으로 문의 부탁드립니다
 - 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
 
 #### PASSWORD_CHANGE — 태블릿 비밀번호 변경 안내
 
-**현재 처리:** 실행 handler 없음 (업무 비활성으로 일반 실행되지 않음)
+**현재 처리:** 고정답변
 
 로그인 가능한 상태에서 비밀번호 변경 방법 또는 90일 경과 안내 처리
 
 - 추출 parameter: 없음
+- 기본 고정 문구: 비밀번호는 로그인 화면에서 변경할 수 있습니다. 마지막 변경일로부터 90일이 지난 경우에도 로그인 화면의 비밀번호 변경으로 진행해 주세요.
 - 추천질문 설정: 1개. 표시 여부는 API 결과 조건에 따름.
 
 #### PASSWORD_RESET — 태블릿 비밀번호 초기화 안내
 
-**현재 처리:** 실행 handler 없음 (업무 비활성으로 일반 실행되지 않음)
+**현재 처리:** 고정답변
 
 로그인 불가 상태에서 비밀번호 초기화 방법 안내
 
 - 추출 parameter: 없음
+- 기본 고정 문구: 비밀번호 초기화는 지점으로 문의 부탁드립니다.
+- 유치조직구분코드 10 문구: 비밀번호 초기화는 지점으로 문의 부탁드립니다.
+- 유치조직구분코드 12 문구: 비밀번호 초기화는 지점으로 문의 부탁드립니다.
+- 유치조직구분코드 13 문구: 로그인 화면에서 '비밀번호 초기화'버튼을 눌러서 진행해주세요
 - 추천질문 설정: 1개. 표시 여부는 API 결과 조건에 따름.
 
 ## manifest 밖에 남아 있는 registry 연결

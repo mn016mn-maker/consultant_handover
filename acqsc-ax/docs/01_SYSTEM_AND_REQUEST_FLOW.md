@@ -113,7 +113,7 @@ API가 OUTPUT 검사 후 token을 전송하고, 가능한 경우 답변 이력�
 | QUALIFICATION | 가능 | 활성: 자격기준 문서 RAG·고정답변 |
 | FEE_POLICY | 가능 | 활성: 판매가능 상품·수수료기준 문서 RAG(doc 단위)·고정답변 |
 | PRODUCT_GUIDE | 가능 | 활성: 카드상품 조회(`search_card_product`) RAG·카드명 되묻기 |
-| TABLET | 가능 | `registry.yaml`에서 비활성 |
+| TABLET | 가능 | 활성: FAQ 문서 RAG(TABLET_ISSUE)·고정답변 3개 |
 
 프롬프트가 존재한다고 실제 MCP handler가 구현·활성화된 것은 아니다. 현재 목록과 연결 함수는 [시나리오 목록](10_SCENARIO_CATALOG.md)에 있다. 운영 서버가 다른 버전이면 이 표와 다를 수 있다.
 

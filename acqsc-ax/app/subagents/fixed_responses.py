@@ -19,7 +19,7 @@ PERFORMANCE_FEE_NO_DATA_MESSAGE = "조회된 실적이 없습니다."
 
 
 # RAG 검색 결과가 없거나 문서만으로 답변할 수 없을 때의 사용자 문구다.
-# QUALIFICATION/RP/FEE_POLICY/PRODUCT_GUIDE 전용 파이프라인은 아래 코드로 문구를 조회한다.
+# QUALIFICATION/RP/FEE_POLICY/PRODUCT_GUIDE/TABLET 전용 파이프라인은 아래 코드로 문구를 조회한다.
 RAG_FIXED_RESPONSES: dict[tuple[str, str], str] = {
     (
         "QUALIFICATION",
@@ -91,6 +91,20 @@ RAG_FIXED_RESPONSES: dict[tuple[str, str], str] = {
         "말씀하신 카드명과 정확히 일치하는 상품을 찾지 못했습니다. 아래 후보 중 "
         "어느 카드인지 알려 주세요."
     ),
+    (
+        "TABLET",
+        "NO_DOCUMENTS",
+    ): (
+        "질문과 관련된 태블릿 FAQ 내용을 찾지 못했습니다. 태블릿 화면에 나온 "
+        "오류 문구나 진행 단계를 구체적으로 입력해 주세요."
+    ),
+    (
+        "TABLET",
+        "NOT_ANSWERABLE",
+    ): (
+        "조회된 태블릿 FAQ 내용만으로는 질문에 정확히 답변할 수 없습니다. "
+        "질문을 구체적으로 입력하거나 지점으로 문의해 주세요."
+    ),
 }
 
 
@@ -159,6 +173,35 @@ class SubagentFixedResponse:
 
 # 운영 커스터마이징 지점: 키는 (에이전트 코드, 세부 시나리오 코드)다.
 SUBAGENT_FIXED_RESPONSES: dict[tuple[str, str], SubagentFixedResponse] = {
+    # ---------------------------------------------------------------------
+    # TABLET 고정 답변 (MCP 호출 없이 종료)
+    # ---------------------------------------------------------------------
+    # 신규 안내 멘트와 접수 상태 확인은 유치조직 구분과 무관하게 한 문구다.
+    ("TABLET", "GREETING_MESSAGE_CONFIRMATION"): SubagentFixedResponse(
+        default_message=(
+            "해당 문의는 제가 안내할 수 없습니다. 지점으로 문의 부탁드립니다"
+        ),
+    ),
+    # 비밀번호 변경은 로그인 화면에서 직접 진행한다. 90일 경과 안내도 같은
+    # 화면에서 처리하므로 구분 없이 동일 문구를 사용한다.
+    ("TABLET", "PASSWORD_CHANGE"): SubagentFixedResponse(
+        default_message=(
+            "비밀번호는 로그인 화면에서 변경할 수 있습니다. 마지막 변경일로부터 "
+            "90일이 지난 경우에도 로그인 화면의 비밀번호 변경으로 진행해 주세요."
+        ),
+    ),
+    # 비밀번호 초기화만 유치조직구분코드로 안내가 갈린다. 복합(13)은 로그인 화면의
+    # 셀프 초기화, 그 밖(10·12, 코드를 확인할 수 없는 요청 포함)은 지점 문의다.
+    # api.py `_derive_recruitment_org_type_code()`는 일반을 11로 만들며, 11은
+    # 등록하지 않아 default_message(지점 문의)로 처리된다.
+    ("TABLET", "PASSWORD_RESET"): SubagentFixedResponse(
+        default_message="비밀번호 초기화는 지점으로 문의 부탁드립니다.",
+        messages_by_recruitment_org_type={
+            "10": "비밀번호 초기화는 지점으로 문의 부탁드립니다.",
+            "12": "비밀번호 초기화는 지점으로 문의 부탁드립니다.",
+            "13": "로그인 화면에서 '비밀번호 초기화'버튼을 눌러서 진행해주세요",
+        },
+    ),
     # 기존 조회/팩스 handler는 보존하고, 이 등록으로 실행 전에 고정 안내한다.
     ("PERFORMANCE_FEE", "WITHHOLDING_TAX"): SubagentFixedResponse(
         default_message="원천징수 내역 조회는 지점을 통해 확인해 주세요.",
@@ -336,6 +379,12 @@ SUBAGENT_NO_DATA_RESPONSES: dict[
         "FEE_CONVERSION_CRITERIA",
     ): SubagentFixedResponse(
         default_message=RAG_FIXED_RESPONSES[("FEE_POLICY", "NO_DOCUMENTS")],
+    ),
+    (
+        "TABLET",
+        "TABLET_ISSUE",
+    ): SubagentFixedResponse(
+        default_message=RAG_FIXED_RESPONSES[("TABLET", "NO_DOCUMENTS")],
     ),
     (
         "RP",

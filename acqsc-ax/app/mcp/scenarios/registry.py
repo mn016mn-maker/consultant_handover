@@ -28,6 +28,7 @@ from app.mcp.scenarios import (
     product_guide,
     qualification,
     rp,
+    tablet,
 )
 from app.observability import log_failure_diagnostic
 from app.scenario_actions import ScenarioActionRequired
@@ -224,6 +225,15 @@ SCENARIO_HANDLER_REGISTRY: dict[
         product_guide.product_guide_card_search,
         rag_output_handler=product_guide.product_guide_rag_output,
         rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    # TABLET: FAQ 문서를 doc 단위로 읽는다(app/mcp/scenarios/tablet.py).
+    # 나머지 TABLET detail은 고정답변으로 끝나 handler가 없다.
+    ("TABLET", "TABLET_ISSUE"): _spec(
+        "tablet.tablet_issue.v1",
+        tablet.tablet_document_search,
+        rag_output_handler=tablet.tablet_document_rag_output,
+        rag_output_handler_code="tablet.tablet_document_rag_output.v1",
         answer_stream_policy="guard_each_chunk",
     ),
     ("QUALIFICATION", "NEW_MEMBER_QUALIFICATION"): _spec(
