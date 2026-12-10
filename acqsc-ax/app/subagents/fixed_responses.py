@@ -186,8 +186,8 @@ SUBAGENT_FIXED_RESPONSES: dict[tuple[str, str], SubagentFixedResponse] = {
     # 화면에서 처리하므로 구분 없이 동일 문구를 사용한다.
     ("TABLET", "PASSWORD_CHANGE"): SubagentFixedResponse(
         default_message=(
-            "비밀번호는 로그인 화면에서 변경할 수 있습니다. 마지막 변경일로부터 "
-            "90일이 지난 경우에도 로그인 화면의 비밀번호 변경으로 진행해 주세요."
+            "비밀번호 변겨이 필요한 경우, 로그인 시 안내하고 있습니다. "
+            "지금 비밀번호 변경을 원하시면, 로그인 화면의 '비밀번호 변경' 또는 '메뉴 -> 환경설정 -> 비밀번호 변경'에서 변경해 주세요."
         ),
     ),
     # 비밀번호 초기화만 유치조직구분코드로 안내가 갈린다. 복합(13)은 로그인 화면의
