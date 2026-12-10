@@ -1,6 +1,6 @@
 # 세부 시나리오 전체 목록과 실행 연결
 
-기준: 2026-10-28. 현재 manifest, subagent registry, Python handler registry, 고정답변 표, 답변 manifest를 대조한 목록이다. 설명은 분류 지침이며 실제 LLM 평가 결과가 아니다.
+기준: 2026-10-28. FEE_POLICY·PRODUCT_GUIDE 절은 2026-12-10 활성화 기준으로 갱신했다. 현재 manifest, subagent registry, Python handler registry, 고정답변 표, 답변 manifest를 대조한 목록이다. 설명은 분류 지침이며 실제 LLM 평가 결과가 아니다.
 
 ## 읽는 방법
 
@@ -555,11 +555,12 @@ SKT·KT·LGU+·알뜰폰의 통신/전화/휴대폰요금 자동납부 연결 �
 - 답변 prompt: [rag/qualification/family_card_issuance_qualification.md](../prompts/answer-generation/v1/rag/qualification/family_card_issuance_qualification.md)
 - 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
 
-## FEE_POLICY — 비활성
+## FEE_POLICY — 활성
 
 - manifest: [prompts/subagents/fee-policy/v1/manifest.yaml](../prompts/subagents/fee-policy/v1/manifest.yaml)
-- 활성 버전 폴더: `v1`, manifest version: `1.1.1`
+- 활성 버전 폴더: `v1`, manifest version: `1.3.0`
 - detail 개수: 1
+- MCP 도구: `get_recruiter_info`(유치조직 확인) → `databricks_search_vdb`(판매가능 상품·수수료기준 문서, doc 단위)
 
 ### 분류 프롬프트
 
@@ -572,52 +573,172 @@ SKT·KT·LGU+·알뜰폰의 통신/전화/휴대폰요금 자동납부 연결 �
 |---|---|---|
 | `rag_query` | 마스터 보정 질문에서 수수료·환산점수 정책 요청만 분리해 만든 독립적인 문서 검색 질문. 원래 의미와 상품·판매유형·유치조직 표현을 유지하고 새 조건을 추가하지 않음 | `{}` |
 | `keywords` | 수수료·환산점수 정책 문서 검색에 사용할 카드명·판매유형·유치조직·기준 항목 중심의 핵심 키워드 배열 | `{'value_type': 'string_list', 'min_items': 1, 'max_items': 10}` |
+| `card_names` | 질문에 등장한 카드 상품명을 사용자가 말한 표현 그대로 담은 배열(예: 더원, 탭탭오, 이마트카드). 오탈자나 한글 호칭도 다른 상품명으로 바꾸지 않음. 특정 카드를 지목하지 않으면 null | `{'value_type': 'string_list', 'min_items': 1, 'max_items': 5}` |
+| `lookup_scope` | 조회할 문서 범위. CARD_SALES=카드 판매·유치·접수 가능 여부나 판매가능 카드 목록(판매가능 상품 문서만), CARD_FEE=특정 카드의 상품군·환산점수·수수료·50% 대상 여부(판매가능 상품 문서+수수료기준 문서), FEE_CRITERIA=특정 카드와 무관한 수수료·환산·실적 인정 기준(수수료기준 문서만) | `{'allowed_values': ['CARD_SALES', 'CARD_FEE', 'FEE_CRITERIA']}` |
 
 ### FEE_POLICY_DOCUMENTS — 수수료·환산점수 기준 문서 조회
 
-카드 상품·유치조직·복합판매·판매 부가서비스 유형별 모집인 수수료율, 환산점수, 실적 인정 조건과 반영 시점을 문서에서 조회
+카드 판매·유치 가능 여부와 카드 상품군, 카드 상품·유치조직·복합판매·판매 부가서비스 유형별 모집인 수수료율, 환산점수, 실적 인정 조건과 반영 시점을 판매가능 상품·수수료기준 문서에서 조회
 
 #### FEE_CONVERSION_CRITERIA — 수수료·환산점수 기준 조회
 
-**현재 처리:** 실행 handler 없음 (업무 비활성으로 일반 실행되지 않음)
+**현재 처리:** 문서 RAG
 
-일반 수수료·환산·실적 인정 기준 및 상품·유치조직·복합판매·부가서비스별 정책 조회. 수수료기준 알려줘처럼 상품·조직·적용 조건이 없는 일반 기준 질문도 포함. 실제 지급 내역 조회는 제외
+실제 지급 내역이 아닌 상품·유치조직·복합판매·가족카드·리볼빙·간편결제·하이패스·모니모·쇼핑케어 등의 수수료 및 환산 정책 조회
 
-- 추출 parameter: `rag_query`, `keywords`
+- 추출 parameter: `rag_query`, `keywords`, `card_names`, `lookup_scope`
+- parameter 기본값: `{'lookup_scope': 'FEE_CRITERIA'}`
+- 실행 handler: `fee_policy.fee_policy_document_search()`
+- rag_output_handler: `fee_policy.fee_policy_document_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
 - 답변 prompt: [rag/fee_policy/fee_conversion_criteria.md](../prompts/answer-generation/v1/rag/fee_policy/fee_conversion_criteria.md)
-- 추천질문 설정: 5개. 표시 여부는 API 결과 조건에 따름.
+- 추천질문 설정: 7개. 표시 여부는 API 결과 조건에 따름.
 
-## PRODUCT_GUIDE — 비활성
+## PRODUCT_GUIDE — 활성
 
 - manifest: [prompts/subagents/product-guide/v1/manifest.yaml](../prompts/subagents/product-guide/v1/manifest.yaml)
-- 활성 버전 폴더: `v1`, manifest version: `1.1.0`
-- detail 개수: 1
+- 활성 버전 폴더: `v1`, manifest version: `4.0.0`
+- detail 개수: 8
+- MCP 도구: `search_card_product`(카드확정 시 재조회 최대 1회)
 
 ### 분류 프롬프트
 
-- [scenarios/01_card_product_guide.md](../prompts/subagents/product-guide/v1/scenarios/01_card_product_guide.md)
+- [scenarios/01_annual_fee.md](../prompts/subagents/product-guide/v1/scenarios/01_annual_fee.md)
+- [scenarios/02_performance_requirement.md](../prompts/subagents/product-guide/v1/scenarios/02_performance_requirement.md)
+- [scenarios/03_performance_exclusion.md](../prompts/subagents/product-guide/v1/scenarios/03_performance_exclusion.md)
+- [scenarios/04_card_benefit.md](../prompts/subagents/product-guide/v1/scenarios/04_card_benefit.md)
+- [scenarios/05_benefit_target_cards.md](../prompts/subagents/product-guide/v1/scenarios/05_benefit_target_cards.md)
+- [scenarios/06_brand_availability.md](../prompts/subagents/product-guide/v1/scenarios/06_brand_availability.md)
+- [scenarios/07_family_card_availability.md](../prompts/subagents/product-guide/v1/scenarios/07_family_card_availability.md)
+- [scenarios/08_card_product_guide.md](../prompts/subagents/product-guide/v1/scenarios/08_card_product_guide.md)
 - [system.md](../prompts/subagents/product-guide/v1/system.md)
+- [card_name_retry.md](../prompts/subagents/product-guide/v1/card_name_retry.md) (`card_name_retry_prompt`, `app/mcp/scenarios/product_guide.py`가 직접 읽음)
+- [benefit_relevance.md](../prompts/subagents/product-guide/v1/benefit_relevance.md) (`benefit_relevance_prompt`, `app/mcp/scenarios/product_guide.py`가 직접 읽음)
 
 ### 파라미터 정의
 
 | 이름 | 설명 | 제약 |
 |---|---|---|
-| `rag_query` | 마스터 보정 질문에서 카드 상품 정보 요청만 분리해 만든 독립적인 문서 검색 질문. 카드명·혜택·비교 대상을 유지하고 새로운 조건을 추가하지 않음 | `{}` |
-| `keywords` | 카드 상품 문서 검색에 사용할 카드명·혜택 영역·연회비·상품 조건 중심의 핵심 키워드 배열 | `{'value_type': 'string_list', 'min_items': 1, 'max_items': 10}` |
+| `rag_query` | 마스터 보정 질문에서 현재 세부 시나리오의 카드 상품 요청만 분리한 완결된 질문. 카드명·혜택·조건을 유지하고 새로운 조건을 추가하지 않음 | `{}` |
+| `keywords` | 카드명·혜택 영역·연회비·상품 조건 중심의 핵심 키워드 배열 | `{'value_type': 'string_list', 'min_items': 1, 'max_items': 10}` |
+| `card_names` | 질문에 나온 카드 상품명 목록. 한글 카드명은 적힌 표기와 영문 표기를 함께 넣어 한 카드를 두 개로 넘긴다(예: 삼성카드 탭탭오 → ["삼성카드 탭탭오", "Samsung card taptap O"], 더 원 → ["더 원", "THE 1"], 플래티넘 → ["플래티넘", "PLATINUM"]). 이미 영문이면 하나만(예: taptap O). 앞에 붙은 제휴사·브랜드명(삼성생명·대한항공·신세계·이마트 등)도 상품명의 일부라 줄이지 않는다(삼성생명 삼성카드 → ["삼성생명 삼성카드", "Samsung Life Samsung card"]). 숫자로 된 이름은 아라비아 숫자로(원 → 1, 더 → THE, 퍼스트 → 1st). '카드', '이 카드' 같은 일반명사와 질문에 없는 상품명·구분어는 넣지 않으며 없으면 null | `{'value_type': 'string_list', 'min_items': 1, 'max_items': 10}` |
+| `benefit_keywords` | 질문에 적힌 혜택·서비스 말을 적힌 그대로 넣은 목록(예: 주유·관리비·공항 라운지·OTT·넷플릭스·스타벅스·쿠팡). 넷플릭스를 OTT로, 스타벅스를 커피로, 쿠팡을 온라인쇼핑몰로 바꾸는 것처럼 상위 분류·동의어로 바꾸거나 질문에 없는 말을 덧붙이지 않는다. 전월실적·한도·제외매출·할인율·얼마·몇 프로·할인·혜택·카드는 혜택어가 아니다. 없으면 null | `{'value_type': 'string_list', 'min_items': 1, 'max_items': 5}` |
+| `benefit_method` | 질문이 묻는 혜택 방식. 할인·청구할인·결제일 할인·캐시백·깎아 주는이면 DISCOUNT, 적립·포인트 쌓이는·마일리지면 ACCRUAL, 할인과 적립을 둘 다 물으면(할인이나 적립) BOTH. 혜택·되는 카드·좋은 카드처럼 방식을 말하지 않거나 혜택어가 없으면 null | `{'allowed_values': ['DISCOUNT', 'ACCRUAL', 'BOTH']}` |
+| `benefit_match` | 혜택어가 둘 이상일 때 모두 있는 카드면 ALL, '또는/중 하나/하나라도'가 있으면 ANY. 혜택어가 하나 이하이면 null | `{'allowed_values': ['ALL', 'ANY']}` |
+| `fee_holder` | 질문이 가리키는 연회비 구분의 대상. 가족카드 연회비를 명시하면 FAMILY, 본인을 명시하면 PRIMARY, 언급이 없으면 null | `{'allowed_values': ['PRIMARY', 'FAMILY']}` |
+| `fee_market` | 질문이 가리키는 연회비 구분의 사용처. 국내전용을 명시하면 DOMESTIC, 해외겸용을 명시하면 OVERSEAS, 언급이 없으면 null | `{'allowed_values': ['OVERSEAS', 'DOMESTIC']}` |
+| `fee_min` | 연회비 하한(원 단위 정수 문자열). 이상/부터는 그 금액, 초과는 금액+1. '2만원'은 20000. 모호한 금액('저렴한', '2만원대')이나 언급이 없으면 null | `{'pattern': '^[0-9]+$'}` |
+| `fee_max` | 연회비 상한(원 단위 정수 문자열). 이하/까지는 그 금액, 미만은 금액-1, 무료·연회비 없는 카드는 0. 모호한 금액이나 언급이 없으면 null | `{'pattern': '^[0-9]+$'}` |
+| `fee_order` | 연회비 정렬 요청. 싼 순·저렴한 순은 ASC, 비싼 순은 DESC, 요청이 없으면 null | `{'allowed_values': ['ASC', 'DESC']}` |
+| `extreme_only` | '가장 싼/제일 저렴한/가장 비싼' 카드만 요청하면 YES, 아니면 null | `{'allowed_values': ['YES', 'NO']}` |
 
 ### PRODUCT_GUIDE_DOCUMENTS — 카드 상품 안내 문서 조회
 
-카드 상품의 혜택·연회비·전월 이용실적 조건과 제외 매출·발급 로고·가족카드 제공 여부·추천·비교 정보를 문서에서 조회
+카드 상품의 연회비·전월실적 조건과 제외 매출·혜택·대상 카드·발급 로고·가족카드 발급 여부·추천·비교 정보를 카드상품 문서에서 조회
 
-#### CARD_PRODUCT_GUIDE_SEARCH — 카드 상품 안내
+#### CARD_ANNUAL_FEE — 연회비 문의
 
-**현재 처리:** 실행 handler 없음 (업무 비활성으로 일반 실행되지 않음)
+**현재 처리:** 문서 RAG
 
-카드별 혜택과 연회비, 전월 이용실적 조건과 제외 매출, 발급 로고, 가족카드 제공 여부, 추천 및 비교 안내
+특정 카드의 본인·가족, 해외겸용·국내전용 연회비 금액
 
-- 추출 parameter: `rag_query`, `keywords`
+- 추출 parameter: `rag_query`, `keywords`, `card_names`, `fee_holder`, `fee_market`
+- 실행 handler: `product_guide.product_guide_card_search()`
+- rag_output_handler: `product_guide.product_guide_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
+- 답변 prompt: [rag/product_guide/card_annual_fee.md](../prompts/answer-generation/v1/rag/product_guide/card_annual_fee.md)
+- 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
+
+#### CARD_PERFORMANCE_REQUIREMENT — 전월실적 문의
+
+**현재 처리:** 문서 RAG
+
+특정 카드의 특정 혜택을 받기 위해 필요한 전월 이용실적 금액
+
+- 추출 parameter: `rag_query`, `keywords`, `card_names`, `benefit_keywords`, `benefit_method`
+- 실행 handler: `product_guide.product_guide_card_search()`
+- rag_output_handler: `product_guide.product_guide_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
+- 답변 prompt: [rag/product_guide/card_performance_requirement.md](../prompts/answer-generation/v1/rag/product_guide/card_performance_requirement.md)
+- 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
+
+#### CARD_PERFORMANCE_EXCLUSION — 전월실적 제외 매출 문의
+
+**현재 처리:** 문서 RAG
+
+특정 카드의 전월 이용실적 산정 시 제외되는 매출
+
+- 추출 parameter: `rag_query`, `keywords`, `card_names`, `benefit_keywords`, `benefit_method`
+- 실행 handler: `product_guide.product_guide_card_search()`
+- rag_output_handler: `product_guide.product_guide_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
+- 답변 prompt: [rag/product_guide/card_performance_exclusion.md](../prompts/answer-generation/v1/rag/product_guide/card_performance_exclusion.md)
+- 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
+
+#### CARD_BENEFIT_GUIDE — 카드 혜택 문의
+
+**현재 처리:** 문서 RAG
+
+특정 카드의 전체 혜택 또는 특정 혜택의 할인율·할인 한도·이용 횟수
+
+- 추출 parameter: `rag_query`, `keywords`, `card_names`, `benefit_keywords`, `benefit_method`
+- 실행 handler: `product_guide.product_guide_card_search()`
+- rag_output_handler: `product_guide.product_guide_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
+- 답변 prompt: [rag/product_guide/card_benefit_guide.md](../prompts/answer-generation/v1/rag/product_guide/card_benefit_guide.md)
+- 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
+
+#### BENEFIT_TARGET_CARDS — 대상카드 문의
+
+**현재 처리:** 문서 RAG
+
+특정 혜택이 있는 카드 목록. 연회비 조건이 함께 있으면 함께 적용
+
+- 추출 parameter: `rag_query`, `keywords`, `benefit_keywords`, `benefit_method`, `benefit_match`, `fee_holder`, `fee_market`, `fee_min`, `fee_max`
+- 실행 handler: `product_guide.product_guide_card_search()`
+- rag_output_handler: `product_guide.product_guide_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
+- 답변 prompt: [rag/product_guide/benefit_target_cards.md](../prompts/answer-generation/v1/rag/product_guide/benefit_target_cards.md)
+- 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
+
+#### CARD_BRAND_AVAILABILITY — 로고 문의
+
+**현재 처리:** 문서 RAG
+
+특정 카드를 국내용·VISA·Master·AMEX·UnionPay 등 어떤 로고로 발급할 수 있는지
+
+- 추출 parameter: `rag_query`, `keywords`, `card_names`
+- 실행 handler: `product_guide.product_guide_card_search()`
+- rag_output_handler: `product_guide.product_guide_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
+- 답변 prompt: [rag/product_guide/card_brand_availability.md](../prompts/answer-generation/v1/rag/product_guide/card_brand_availability.md)
+- 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
+
+#### FAMILY_CARD_AVAILABILITY — 가족카드 발급 여부 문의
+
+**현재 처리:** 문서 RAG
+
+특정 카드 상품이 가족카드를 제공하는지
+
+- 추출 parameter: `rag_query`, `keywords`, `card_names`
+- 실행 handler: `product_guide.product_guide_card_search()`
+- rag_output_handler: `product_guide.product_guide_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
+- 답변 prompt: [rag/product_guide/family_card_availability.md](../prompts/answer-generation/v1/rag/product_guide/family_card_availability.md)
+- 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
+
+#### CARD_PRODUCT_GUIDE_SEARCH — 카드 추천·비교·연회비 조건 조회
+
+**현재 처리:** 문서 RAG
+
+여러 카드 비교, 연회비 금액 조건·정렬에 맞는 카드, 혜택과 연회비를 함께 건 추천
+
+- 추출 parameter: `rag_query`, `keywords`, `card_names`, `benefit_keywords`, `benefit_method`, `benefit_match`, `fee_holder`, `fee_market`, `fee_min`, `fee_max`, `fee_order`, `extreme_only`
+- 실행 handler: `product_guide.product_guide_card_search()`
+- rag_output_handler: `product_guide.product_guide_rag_output()`
+- 스트리밍 정책: `guard_each_chunk`
 - 답변 prompt: [rag/product_guide/card_product_guide_search.md](../prompts/answer-generation/v1/rag/product_guide/card_product_guide_search.md)
-- 추천질문 설정: 5개. 표시 여부는 API 결과 조건에 따름.
+- 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
 
 ## TABLET — 비활성
 

@@ -1,5 +1,5 @@
-version: "1.1.1"
-released_at: "2026-09-09"
+version: "1.3.0"
+released_at: "2026-10-06"
 agent_code: "FEE_POLICY"
 
 prompt_files:
@@ -17,21 +17,38 @@ parameter_definitions:
     min_items: 1
     max_items: 10
     description: "수수료·환산점수 정책 문서 검색에 사용할 카드명·판매유형·유치조직·기준 항목 중심의 핵심 키워드 배열"
+  card_names:
+    value_type: "string_list"
+    min_items: 1
+    max_items: 5
+    description: "질문에 등장한 카드 상품명을 사용자가 말한 표현 그대로 담은 배열(예: 더원, 탭탭오, 이마트카드). 오탈자나 한글 호칭도 다른 상품명으로 바꾸지 않음. 특정 카드를 지목하지 않으면 null"
+  lookup_scope:
+    allowed_values:
+      - "CARD_SALES"
+      - "CARD_FEE"
+      - "FEE_CRITERIA"
+    description: "조회할 문서 범위. CARD_SALES=카드 판매·유치·접수 가능 여부나 판매가능 카드 목록(판매가능 상품 문서만), CARD_FEE=특정 카드의 상품군·환산점수·수수료·50% 대상 여부(판매가능 상품 문서+수수료기준 문서), FEE_CRITERIA=특정 카드와 무관한 수수료·환산·실적 인정 기준(수수료기준 문서만)"
 
 scenarios:
   - code: "FEE_POLICY_DOCUMENTS"
     name: "수수료·환산점수 기준 문서 조회"
-    description: "카드 상품·유치조직·복합판매·판매 부가서비스 유형별 모집인 수수료율, 환산점수, 실적 인정 조건과 반영 시점을 문서에서 조회"
+    description: "카드 판매·유치 가능 여부와 카드 상품군, 카드 상품·유치조직·복합판매·판매 부가서비스 유형별 모집인 수수료율, 환산점수, 실적 인정 조건과 반영 시점을 판매가능 상품·수수료기준 문서에서 조회"
     details:
       - code: "FEE_CONVERSION_CRITERIA"
         name: "수수료·환산점수 기준 조회"
-        description: "일반 수수료·환산·실적 인정 기준 및 상품·유치조직·복합판매·부가서비스별 정책 조회. 수수료기준 알려줘처럼 상품·조직·적용 조건이 없는 일반 기준 질문도 포함. 실제 지급 내역 조회는 제외"
+        description: "실제 지급 내역이 아닌 상품·유치조직·복합판매·가족카드·리볼빙·간편결제·하이패스·모니모·쇼핑케어 등의 수수료 및 환산 정책 조회"
         parameters:
           - "rag_query"
           - "keywords"
+          - "card_names"
+          - "lookup_scope"
+        parameter_defaults:
+          lookup_scope: "FEE_CRITERIA"
         recommended_questions:
           - "이 카드 신규 발급은 몇 점으로 환산돼?"
           - "아파트관리비 연결 실적 인정 기준을 알려줘"
           - "일반SC와 제휴SC의 수수료 반영 비율을 알려줘"
           - "연회비 없는 카드를 팔아도 모집인 실적으로 인정돼?"
           - "복합 모집인이 이 카드를 판매할 수 있어?"
+          - "더원카드 몇 점이야?"
+          - "탭탭오 팔 수 있어?"

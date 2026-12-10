@@ -154,7 +154,7 @@ HTTP 요청/추적 헤더 설정
 
 ## 7. 서브에이전트 활성 범위와 프롬프트
 
-현재 [registry.yaml](../../prompts/subagents/registry.yaml)에서 PERFORMANCE_FEE, QUALIFICATION, RP만 enabled=true다. FEE_POLICY, PRODUCT_GUIDE, TABLET는 프롬프트와 계약이 있어도 비활성이다. 마스터 분류 가능과 업무 실행 가능은 다른 상태다.
+현재 [registry.yaml](../../prompts/subagents/registry.yaml)에서 PERFORMANCE_FEE, QUALIFICATION, RP, FEE_POLICY, PRODUCT_GUIDE가 enabled=true다. TABLET은 프롬프트와 계약이 있어도 비활성이다. FEE_POLICY·PRODUCT_GUIDE 상세는 [07](07_FEE_POLICY_SCENARIO_TO_ANSWER.md)·[08](08_PRODUCT_GUIDE_SCENARIO_TO_ANSWER.md)을 본다. 마스터 분류 가능과 업무 실행 가능은 다른 상태다.
 
 `SubagentPromptLoader`는 에이전트 active.yaml → 버전 manifest → prompt_files 순서로 읽는다. 선언하지 않은 버전 디렉터리의 Markdown도 정렬하여 뒤에 결합한다. 따라서 실험용 Markdown을 같은 디렉터리에 남기면 의도치 않게 프롬프트에 들어갈 수 있다.
 

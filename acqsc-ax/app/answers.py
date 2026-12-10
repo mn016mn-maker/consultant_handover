@@ -485,6 +485,7 @@ class DefaultAnswerService:
                 detail_scenario_code=detail_code,
                 query=scenario_query,
                 keywords=tuple(scenario_keywords),
+                parameters=dict(match.parameters or {}),
             )
             if answer_handler is not None:
                 used_modes.add("llm_data")

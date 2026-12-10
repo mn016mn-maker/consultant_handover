@@ -54,6 +54,7 @@ from app.hitl_store import (
 from app.langfuse_query import create_langfuse_query_router
 from app.models import StreamingChatRequest, StreamingUser
 from app.mcp.client import McpToolExecutor, create_mcp_tool_executor
+from app.mcp.scenarios import product_guide
 from app.observability import (
     summarize_mcp_execution,
     configure_langfuse,
@@ -330,6 +331,16 @@ def create_app(
     subagent_router = subagent_router or create_subagent_router(settings)
     mcp_executor = mcp_executor or create_mcp_tool_executor(settings)
     answer_service = answer_service or create_answer_service(settings)
+    # PRODUCT_GUIDE 카드명 확인필요 → 후보 제목 재조회 판정기. GenOS 토큰이 없으면
+    # 등록하지 않아 재조회 없이 카드명후보로 되묻는다.
+    product_guide.configure_card_name_candidate_selector(
+        product_guide.create_card_name_candidate_selector(settings)
+    )
+    # PRODUCT_GUIDE 혜택 관련성 판정기. 혜택어로 찾은 혜택 중 질문한 혜택을 실제로 주는 것만
+    # 답변 근거로 남긴다. GenOS 토큰이 없으면 등록하지 않아 거르지 않는다.
+    product_guide.configure_benefit_relevance_judge(
+        product_guide.create_benefit_relevance_judge(settings)
+    )
     guardrail_client = guardrail_client or create_guardrail_client(settings)
     # Redis 이력/HITL은 저장소에 직접 기록한다. 저장 전 가드레일·마스킹은
     # 적용하지 않으며, 사용자 입력과 프론트 출력 검사는 별도로 유지한다.

@@ -8,14 +8,16 @@ subagents:
   QUALIFICATION:
     directory: "qualification"
     enabled: true
-  # 아래 3개는 프롬프트와 구조화 출력 계약만 준비된 상태다.
-  # Python MCP/RAG handler 또는 고정답변을 구현한 뒤 enabled를 true로 바꾼다.
+  # 수수료기준: app/mcp/scenarios/fee_policy.py (databricks_search_vdb + get_recruiter_info)
   FEE_POLICY:
     directory: "fee-policy"
-    enabled: false
+    enabled: true
+  # 카드상품 조회: app/mcp/scenarios/product_guide.py (search_card_product)
   PRODUCT_GUIDE:
     directory: "product-guide"
-    enabled: false
+    enabled: true
+  # TABLET은 프롬프트와 구조화 출력 계약만 준비된 상태다.
+  # Python MCP/RAG handler를 구현한 뒤 enabled를 true로 바꾼다.
   TABLET:
     directory: "tablet"
     enabled: false

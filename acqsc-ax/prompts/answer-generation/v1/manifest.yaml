@@ -33,6 +33,13 @@ scenario_answer_prompts:
   FEE_POLICY:
     FEE_CONVERSION_CRITERIA: "rag/fee_policy/fee_conversion_criteria.md"
   PRODUCT_GUIDE:
+    CARD_ANNUAL_FEE: "rag/product_guide/card_annual_fee.md"
+    CARD_PERFORMANCE_REQUIREMENT: "rag/product_guide/card_performance_requirement.md"
+    CARD_PERFORMANCE_EXCLUSION: "rag/product_guide/card_performance_exclusion.md"
+    CARD_BENEFIT_GUIDE: "rag/product_guide/card_benefit_guide.md"
+    BENEFIT_TARGET_CARDS: "rag/product_guide/benefit_target_cards.md"
+    CARD_BRAND_AVAILABILITY: "rag/product_guide/card_brand_availability.md"
+    FAMILY_CARD_AVAILABILITY: "rag/product_guide/family_card_availability.md"
     CARD_PRODUCT_GUIDE_SEARCH: "rag/product_guide/card_product_guide_search.md"
   QUALIFICATION:
     NEW_MEMBER_QUALIFICATION: "rag/qualification/new_member_qualification.md"

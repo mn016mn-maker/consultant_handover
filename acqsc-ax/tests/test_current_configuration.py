@@ -53,7 +53,7 @@ class CurrentConfigurationTests(unittest.TestCase):
         )
         self.assertEqual(
             subagent_codes,
-            {"PERFORMANCE_FEE", "RP", "QUALIFICATION"},
+            {"PERFORMANCE_FEE", "RP", "QUALIFICATION", "FEE_POLICY", "PRODUCT_GUIDE"},
         )
         self.assertTrue(subagent_codes.issubset(master_codes))
 

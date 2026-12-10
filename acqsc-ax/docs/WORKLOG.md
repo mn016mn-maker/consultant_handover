@@ -99,3 +99,14 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
 - **수행 내용**: 사용자 요청으로 `docs/handover/LOCAL_TO_INTERNAL_CODE_SYNC_AND_DEPLOY.md`에서 `/health` 확인 내용을 모두 지움. 6-5 기동 확인 절을 삭제하고 기존 6-6 /tester 절을 6-5로 바꿈. 흐름 요약, 배포 표, 7-2 배포 후 절차, 체크리스트, 실수 표의 `/health` 표기와 6-6 참조도 함께 고침.
 - **확인 / 테스트 결과**: 문서에 health·6-6 표기가 남지 않았음을 grep으로 확인함. 문서 작업이라 코드 테스트는 실행하지 않음.
 - **다음 모델 전달사항**: 사용자는 `/health` 확인을 하지 않으므로 인수인계 문서에 넣지 말 것.
+
+### [2026-12-10 09:57] | Claude
+- **작업 공간 / 브랜치**: `consultant_handover/acqsc-ax` / `ccr-72e4a631-hvl1qj`
+- **수행 내용**: 별도 작업본(consultant_agent)의 FEE_POLICY·PRODUCT_GUIDE 서브에이전트를 이 저장소에 병합하고 활성화함.
+  - 프롬프트: `subagents/fee-policy/v1`, `answer-generation/v1/rag/fee_policy`, `rag/product_guide`를 작업본 내용으로 교체. `subagents/product-guide/v1`은 작업본 v4 내용으로 교체(사내 v1과 같은 구성, `active.yaml`은 v1 유지, `scenarios/01_card_product_guide.md` 삭제). intent-classification은 `agents/fee_policy.md`, `agents/product_guide.md`만 작업본 것으로 교체하고 router·manifest는 그대로 둠. answer-generation `manifest.yaml`은 `scenario_answer_prompts.PRODUCT_GUIDE`에 detail 7개만 추가. `subagents/registry.yaml`에서 두 업무 enabled=true(TABLET은 false 유지).
+  - product-guide manifest `card_names` 설명의 YAML 문법 오류(`\"PLATINUM\"]"` 의 따옴표 하나)를 고침. 작업본 v4 manifest에도 같은 오류가 있어 작업본 자체는 읽히지 않는 상태임.
+  - 코드: `app/mcp/scenarios/fee_policy.py`, `product_guide.py` 추가. 두 파일의 답변 manifest 키를 `scenario_answer_prompts`로 바꾸고, 공통 `system_for()`가 이미 붙인 세부 지침은 다시 붙이지 않게 함. `contracts.py`의 `ScenarioRagOutputItem`에 `parameters` 필드 추가, `answers.py`에서 전달. `registry.py`에 handler 9개 등록(모두 `answer_stream_policy="guard_each_chunk"`). `fixed_responses.py`에 RAG 고정답변 7개와 FEE_POLICY 무데이터 응답 추가. `api.py`에서 상품안내 판정기 2개 등록.
+  - 테스트: `test_fee_policy_scenarios.py`, `test_product_guide_scenarios.py`, `fixtures/product_guide_qa.csv` 추가(reranker 인자 제거). `test_current_configuration.py` 활성 집합, `test_scenario_answer_prompts.py` 문구 변경과 등록·중복 방지 확인 추가.
+  - 문서: `01_SYSTEM_AND_REQUEST_FLOW.md`, `10_SCENARIO_CATALOG.md`(두 업무 절 재작성), `handover/01`, `README.md` 갱신. `handover/07_FEE_POLICY…`, `08_PRODUCT_GUIDE…` 추가.
+- **확인 / 테스트 결과**: 로컬 전체 테스트 491 passed, 21 failed. 실패 21건은 작업 전에도 실패하던 테스트이며, 새로 실패한 테스트는 없음. 이번에 옮긴 두 업무 테스트는 110 passed, 1 skipped(MCP_server 연동). 사내 MCP·GenOS 연동과 `/tester`는 확인하지 못함.
+- **다음 모델 전달사항**: 사내 MCP에 `search_card_product`, `databricks_search_vdb`, `get_recruiter_info`가 있어야 함. `fee_policy.py` 상단 문서번호가 사내 값과 같은지 확인 필요. `agents/fee_policy.md`를 작업본 것으로 교체하면서 기존 분류 규칙(점수 반영 시점, 수수료 다 나와, 일반 수수료기준, 효율 수수료 차월 등)이 빠졌으므로 사내 `/tester`로 PERFORMANCE_FEE·FEE_POLICY 경계를 확인할 것. `SubagentPromptLoader`가 manifest에 없는 md도 붙이므로 product-guide v1의 `card_name_retry.md`, `benefit_relevance.md`가 서브에이전트 분류 프롬프트에도 들어감(작업본과 같은 동작). RAG 고정답변 NO_DOCUMENTS 문구는 작업본 것을 씀. QUALIFICATION·RP처럼 `MCP_NO_DATA_MESSAGE`로 맞출지는 정해지지 않음.

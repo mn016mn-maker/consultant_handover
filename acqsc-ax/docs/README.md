@@ -33,6 +33,8 @@ Handover 6개 문서는 **2026-11-19** 현재 코드 기준으로 현행화했�
 | [Handover 04 RP](handover/04_RP_SCENARIO_TO_ANSWER.md) | 문서/고정답변 경계·전기 전환·주소 원문 추출·일반 재입력·NEXT_PAGE |
 | [Handover 05 로깅·관측](handover/05_ERROR_WARNING_CRITICAL_LOGGING.md) | INFO 필터·실패 진단·사용량 수집·Langfuse·부분 답변 저장·장애 조사 |
 | [Handover 06 오류 메일 통합](handover/06_BUSINESS_EMAIL_ALERT_POLICY.md) | notify_error·notify_bootstrap_error·즉시 발송·중복·식별자·템플릿·운영 검증 |
+| [Handover 07 수수료기준](handover/07_FEE_POLICY_SCENARIO_TO_ANSWER.md) | 유치조직 판정·lookup_scope 문서 선택·카드 행 선택 LLM·doc 단위 RAG |
+| [Handover 08 상품안내](handover/08_PRODUCT_GUIDE_SCENARIO_TO_ANSWER.md) | detail 8개·search_card_product 인자·카드명 재조회·혜택 관련성 판정·답변 규칙 |
 
 ## 현재 코드에서 반드시 구분할 사항
 
@@ -101,6 +103,6 @@ Handover 6개 문서는 **2026-11-19** 현재 코드 기준으로 현행화했�
 
 - 문서 내부의 로컬 링크 대상 존재 여부와 Markdown 코드 블록 닫힘을 검사했다.
 - Python 예제는 구문 검사를 수행했다. 원격 API 예제를 실호출하지 않았다.
-- 실제 마스터·서브에이전트·답변 프롬프트 로더를 실행하여 활성 업무 3개와 detail 35개를 확인했다. 비활성 업무 6개 detail까지 포함한 문서 목록은 41개다.
+- 실제 마스터·서브에이전트·답변 프롬프트 로더를 실행하여 활성 업무 3개와 detail 35개를 확인했다. 비활성 업무 6개 detail까지 포함한 문서 목록은 41개다. (2026-12-10 FEE_POLICY·PRODUCT_GUIDE 활성화 후: 활성 업무 5개, detail 44개, TABLET 포함 전체 48개)
 - 수정 전후 해시 비교로 업무 코드·프롬프트 등 문서 외 파일의 변경이 없음을 확인했다.
 - 문서만 변경했으므로 업무 기능 테스트나 운영 LLM/MCP/Redis 연계 검증을 새로 수행했다고 주장하지 않는다.

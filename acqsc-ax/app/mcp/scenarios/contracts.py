@@ -93,6 +93,9 @@ class ScenarioRagOutputItem:
     detail_scenario_code: str
     query: str
     keywords: Sequence[str]
+    # 서브에이전트가 추출한 detail 파라미터 전체. 검색 인자에 쓰지 않는 답변 힌트
+    # (예: PRODUCT_GUIDE benefit_method)를 전용 RAG handler 가 읽을 수 있게 한다.
+    parameters: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

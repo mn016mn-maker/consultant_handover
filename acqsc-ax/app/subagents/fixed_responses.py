@@ -19,7 +19,7 @@ PERFORMANCE_FEE_NO_DATA_MESSAGE = "조회된 실적이 없습니다."
 
 
 # RAG 검색 결과가 없거나 문서만으로 답변할 수 없을 때의 사용자 문구다.
-# QUALIFICATION/RP 전용 파이프라인은 아래 코드로 문구를 조회한다.
+# QUALIFICATION/RP/FEE_POLICY/PRODUCT_GUIDE 전용 파이프라인은 아래 코드로 문구를 조회한다.
 RAG_FIXED_RESPONSES: dict[tuple[str, str], str] = {
     (
         "QUALIFICATION",
@@ -42,6 +42,54 @@ RAG_FIXED_RESPONSES: dict[tuple[str, str], str] = {
     ): (
         "조회된 RP 업무 문서만으로는 질문에 정확히 답변할 수 없습니다. 질문을 "
         "구체적으로 입력하거나 RP 업무 담당 채널을 통해 확인해 주세요."
+    ),
+    (
+        "FEE_POLICY",
+        "NO_DOCUMENTS",
+    ): (
+        "질문과 관련된 수수료·환산점수 기준 문서를 찾지 못했습니다. 확인할 "
+        "카드 상품명과 기준 항목을 구체적으로 입력해 주세요."
+    ),
+    (
+        "FEE_POLICY",
+        "NOT_ANSWERABLE",
+    ): "모집인 수수료 담당자에게 문의 바랍니다.",
+    # 판매가능 상품 카드 행 선택 결과로 답변 LLM 없이 내보내는 문구다.
+    # {sales_org}는 fee_policy.py가 `일반SC는`·`제휴SC는`·`복합모집인은`·
+    # `특화SC는`처럼 로그인한 모집인의 유치조직에 조사를 붙여 채운다. 카드를
+    # 여러 개 물으면 fee_policy.py가 카드명을 앞에 붙인다.
+    # CARD_AMBIGUOUS는 범주·브랜드 표현이나 후보가 여러 개인 카드명이다.
+    # {card_name}, {candidates}를 문구에 넣으면 fee_policy.py가 채운다.
+    (
+        "FEE_POLICY",
+        "CARD_NOT_FOUND",
+    ): (
+        "{sales_org} 모집 불가한 상품입니다."
+    ),
+    (
+        "FEE_POLICY",
+        "CARD_AMBIGUOUS",
+    ): "모집인 수수료 담당자에게 문의 바랍니다.",
+    (
+        "PRODUCT_GUIDE",
+        "NO_DOCUMENTS",
+    ): (
+        "조건에 맞는 카드 상품 정보를 찾지 못했습니다. 카드 상품명이나 혜택·"
+        "연회비 조건을 바꿔 다시 입력해 주세요."
+    ),
+    (
+        "PRODUCT_GUIDE",
+        "NOT_ANSWERABLE",
+    ): (
+        "조회된 카드 상품 문서만으로는 질문에 정확히 답변할 수 없습니다. 카드 "
+        "상품명과 확인할 혜택을 구체적으로 입력해 주세요."
+    ),
+    (
+        "PRODUCT_GUIDE",
+        "CARD_NAME_CLARIFICATION",
+    ): (
+        "말씀하신 카드명과 정확히 일치하는 상품을 찾지 못했습니다. 아래 후보 중 "
+        "어느 카드인지 알려 주세요."
     ),
 }
 
@@ -282,6 +330,12 @@ SUBAGENT_NO_DATA_RESPONSES: dict[
         "FAMILY_CARD_ISSUANCE_QUALIFICATION",
     ): SubagentFixedResponse(
         default_message=MCP_NO_DATA_MESSAGE,
+    ),
+    (
+        "FEE_POLICY",
+        "FEE_CONVERSION_CRITERIA",
+    ): SubagentFixedResponse(
+        default_message=RAG_FIXED_RESPONSES[("FEE_POLICY", "NO_DOCUMENTS")],
     ),
     (
         "RP",

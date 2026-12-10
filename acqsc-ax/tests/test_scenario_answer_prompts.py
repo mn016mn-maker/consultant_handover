@@ -53,6 +53,37 @@ class ScenarioAnswerPromptTests(unittest.TestCase):
     def test_tablet_configuration_and_fallback(self):
         bundle = AnswerPromptLoader().load()
         self.assertIn("태블릿", bundle.system_for("TABLET", ["TABLET_ISSUE"]))
-        self.assertIn("총연회비", bundle.system_for("PRODUCT_GUIDE", ["CARD_PRODUCT_GUIDE_SEARCH"]))
+        self.assertIn("연회비", bundle.system_for("PRODUCT_GUIDE", ["CARD_PRODUCT_GUIDE_SEARCH"]))
         self.assertIn("수수료율", bundle.system_for("FEE_POLICY", ["FEE_CONVERSION_CRITERIA"]))
         self.assertEqual(bundle.system_for("UNKNOWN", ["UNKNOWN"]), bundle.rag_system_prompt)
+
+    def test_product_guide_details_are_all_registered(self):
+        bundle = AnswerPromptLoader().load()
+        self.assertEqual(
+            set(bundle.scenario_prompts["PRODUCT_GUIDE"]),
+            {
+                "CARD_ANNUAL_FEE",
+                "CARD_PERFORMANCE_REQUIREMENT",
+                "CARD_PERFORMANCE_EXCLUSION",
+                "CARD_BENEFIT_GUIDE",
+                "BENEFIT_TARGET_CARDS",
+                "CARD_BRAND_AVAILABILITY",
+                "FAMILY_CARD_AVAILABILITY",
+                "CARD_PRODUCT_GUIDE_SEARCH",
+            },
+        )
+
+    def test_rag_handlers_do_not_append_detail_prompts_twice(self):
+        from app.mcp.scenarios.fee_policy import fee_policy_answer_system_prompt
+        from app.mcp.scenarios.product_guide import product_guide_answer_prompt
+
+        bundle = AnswerPromptLoader().load()
+        fee_base = bundle.system_for("FEE_POLICY", ["FEE_CONVERSION_CRITERIA"])
+        fee_prompt = fee_policy_answer_system_prompt(fee_base, ["FEE_CONVERSION_CRITERIA"])
+        detail = bundle.scenario_prompts["FEE_POLICY"]["FEE_CONVERSION_CRITERIA"]
+        self.assertEqual(fee_prompt.count(detail), 1)
+
+        codes = ["CARD_ANNUAL_FEE", "CARD_BENEFIT_GUIDE"]
+        pg_base = bundle.system_for("PRODUCT_GUIDE", codes)
+        self.assertEqual(product_guide_answer_prompt(codes, pg_base), "")
+        self.assertTrue(product_guide_answer_prompt(codes))

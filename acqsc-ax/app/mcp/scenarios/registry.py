@@ -22,7 +22,13 @@ from app.mcp.scenarios.contracts import (
     ScenarioRagOutput,
     ScenarioRagOutputContext,
 )
-from app.mcp.scenarios import performance_fee, qualification, rp
+from app.mcp.scenarios import (
+    fee_policy,
+    performance_fee,
+    product_guide,
+    qualification,
+    rp,
+)
 from app.observability import log_failure_diagnostic
 from app.scenario_actions import ScenarioActionRequired
 
@@ -153,6 +159,72 @@ SCENARIO_HANDLER_REGISTRY: dict[
         performance_fee.withholding_tax_fax_send,
         output_handler=performance_fee.withholding_tax_fax_send_output,
         output_handler_code="performance_fee.withholding_tax_fax_send_output.v1",
+    ),
+    # FEE_POLICY: 판매가능 상품·수수료기준 문서를 doc 단위로 읽는다(app/mcp/scenarios/fee_policy.py).
+    ("FEE_POLICY", "FEE_CONVERSION_CRITERIA"): _spec(
+        "fee_policy.fee_conversion_criteria.v1",
+        fee_policy.fee_policy_document_search,
+        rag_output_handler=fee_policy.fee_policy_document_rag_output,
+        rag_output_handler_code="fee_policy.fee_policy_document_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    # PRODUCT_GUIDE: 8개 detail이 같은 도구(search_card_product)와 같은 RAG output을 쓴다.
+    # detail이 검색 범위와 답변 형식을 정한다(app/mcp/scenarios/product_guide.py).
+    ("PRODUCT_GUIDE", "CARD_ANNUAL_FEE"): _spec(
+        "product_guide.card_annual_fee.v1",
+        product_guide.product_guide_card_search,
+        rag_output_handler=product_guide.product_guide_rag_output,
+        rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    ("PRODUCT_GUIDE", "CARD_PERFORMANCE_REQUIREMENT"): _spec(
+        "product_guide.card_performance_requirement.v1",
+        product_guide.product_guide_card_search,
+        rag_output_handler=product_guide.product_guide_rag_output,
+        rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    ("PRODUCT_GUIDE", "CARD_PERFORMANCE_EXCLUSION"): _spec(
+        "product_guide.card_performance_exclusion.v1",
+        product_guide.product_guide_card_search,
+        rag_output_handler=product_guide.product_guide_rag_output,
+        rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    ("PRODUCT_GUIDE", "CARD_BENEFIT_GUIDE"): _spec(
+        "product_guide.card_benefit_guide.v1",
+        product_guide.product_guide_card_search,
+        rag_output_handler=product_guide.product_guide_rag_output,
+        rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    ("PRODUCT_GUIDE", "BENEFIT_TARGET_CARDS"): _spec(
+        "product_guide.benefit_target_cards.v1",
+        product_guide.product_guide_card_search,
+        rag_output_handler=product_guide.product_guide_rag_output,
+        rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    ("PRODUCT_GUIDE", "CARD_BRAND_AVAILABILITY"): _spec(
+        "product_guide.card_brand_availability.v1",
+        product_guide.product_guide_card_search,
+        rag_output_handler=product_guide.product_guide_rag_output,
+        rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    ("PRODUCT_GUIDE", "FAMILY_CARD_AVAILABILITY"): _spec(
+        "product_guide.family_card_availability.v1",
+        product_guide.product_guide_card_search,
+        rag_output_handler=product_guide.product_guide_rag_output,
+        rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
+    ),
+    ("PRODUCT_GUIDE", "CARD_PRODUCT_GUIDE_SEARCH"): _spec(
+        "product_guide.card_product_guide_search.v1",
+        product_guide.product_guide_card_search,
+        rag_output_handler=product_guide.product_guide_rag_output,
+        rag_output_handler_code="product_guide.product_guide_rag_output.v1",
+        answer_stream_policy="guard_each_chunk",
     ),
     ("QUALIFICATION", "NEW_MEMBER_QUALIFICATION"): _spec(
         "qualification.new_member_document_search.v1",
