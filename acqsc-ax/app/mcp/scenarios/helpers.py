@@ -1,7 +1,9 @@
 """함수형 시나리오에서 공유하는 날짜와 문자열 값 변환 helper."""
 
 from datetime import date, timedelta
+import html
 import re
+from html.parser import HTMLParser
 from collections.abc import Mapping
 from typing import Any
 
@@ -82,3 +84,80 @@ def month_and_reference_date(
         today=today,
         default_month=default_month,
     ), ""
+
+
+class _HtmlToMarkdownParser(HTMLParser):
+    """검색 본문 HTML을 LLM 입력용 Markdown 텍스트로 단순 변환한다."""
+
+    _BLOCK_TAGS = {"p", "div", "section", "article", "tr", "table", "ul", "ol"}
+    _HEADING_LEVELS = {"h1": 1, "h2": 2, "h3": 3, "h4": 4, "h5": 5, "h6": 6}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._row: list[str] | None = None
+        self._cell: list[str] | None = None
+        self._skip_depth = 0
+
+    def _write(self, value: str) -> None:
+        if self._cell is not None:
+            self._cell.append(value)
+        else:
+            self.parts.append(value)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag = tag.lower()
+        if tag in {"script", "style"}:
+            self._skip_depth += 1
+        elif tag == "br":
+            self._write(" " if self._cell is not None else "\n")
+        elif tag in self._HEADING_LEVELS:
+            self._write("\n\n" + "#" * self._HEADING_LEVELS[tag] + " ")
+        elif tag == "li":
+            self._write("\n- ")
+        elif tag == "tr":
+            self._row = []
+        elif tag in {"td", "th"}:
+            self._cell = []
+        elif tag in {"strong", "b"}:
+            self._write("**")
+        elif tag in self._BLOCK_TAGS:
+            self._write("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if tag in {"script", "style"}:
+            self._skip_depth = max(0, self._skip_depth - 1)
+        elif tag in {"td", "th"} and self._cell is not None:
+            cell = " ".join("".join(self._cell).split()).replace("|", "\\|")
+            self._cell = None
+            if self._row is not None:
+                self._row.append(cell)
+        elif tag == "tr" and self._row is not None:
+            self.parts.append("\n| " + " | ".join(self._row) + " |")
+            self._row = None
+        elif tag in self._HEADING_LEVELS:
+            self._write("\n")
+        elif tag in {"strong", "b"}:
+            self._write("**")
+        elif tag in self._BLOCK_TAGS:
+            self._write("\n")
+
+    def handle_data(self, data: str) -> None:
+        if not self._skip_depth:
+            self._write(data)
+
+
+def html_to_markdown(value: str) -> str:
+    """HTML 검색 본문을 Markdown 텍스트로 바꾸고, HTML이 아니면 그대로 돌려준다."""
+
+    source = str(value or "")
+    if not re.search(r"<[A-Za-z/!][^>]*>", source):
+        return html.unescape(source).strip()
+    parser = _HtmlToMarkdownParser()
+    parser.feed(source)
+    parser.close()
+    converted = "".join(parser.parts)
+    converted = re.sub(r"[ \t]+\n", "\n", converted)
+    converted = re.sub(r"\n{3,}", "\n\n", converted)
+    return converted.strip()

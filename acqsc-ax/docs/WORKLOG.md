@@ -120,3 +120,20 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
   - 문서: `01_SYSTEM_AND_REQUEST_FLOW.md`, `10_SCENARIO_CATALOG.md`(TABLET 절), `handover/01`, `README.md` 갱신, `handover/09_TABLET_SCENARIO_TO_ANSWER.md` 추가.
 - **확인 / 테스트 결과**: 로컬 전체 테스트 507 passed, 21 failed. 실패 21건은 작업 전에도 실패하던 테스트이며, 새로 실패한 테스트는 없음. 태블릿 테스트는 16 passed. 사내 MCP·`/tester`는 확인하지 못함.
 - **다음 모델 전달사항**: 작업본에서는 `tablet_issue.md`가 실행 경로에 연결되지 않았지만 이 저장소에서는 `system_for()`로 연결되므로, 사내 `/tester`로 FAQ 원문 그대로 답하는지 확인할 것. `agents/tablet.md` 교체로 "접수번호로 실제 접수·심사 상태 조회 → PERFORMANCE_FEE ACCESS_RESTRICTION" 규칙이 빠짐. TABLET·PRODUCT_GUIDE 서브에이전트 프롬프트의 `UNSUPPORTED` 지시는 이 저장소 출력 스키마(MATCHED만 허용)와 맞지 않음(사용자가 작업본 기준 유지로 결정). 유치조직구분코드는 api.py에서 일반이 11로 만들어지며, 11은 PASSWORD_RESET 매핑에 없어 기본 문구로 처리됨. `tablet_issue.md`가 가리키는 「특수 케이스」 절과 도구는 파일·코드에 없음(내부망 원문 그대로).
+
+### [2026-12-10 15:00] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / ccr-72e4a631-hvl1qj
+- **수행 내용**:
+  - `app/mcp/scenarios/tablet.py`를 내부망 코드로 교체 완료. 사용자가 올린 1~63행(a06343e)에 사진으로 받은 64~474행을 줄 번호 그대로 이어 붙였다(tablet_document_search 1·2차 payload, tablet_document_character_count, tablet_second_search_decision, tablet_rag_output, preprocess_tablet_documents, _filter_tablet_documents, _tablet_batch_query, _stream_tablet_answer, _message_content_text).
+  - 1~63행 오타 2곳만 수정: 54행 문서번호 문자열 닫는 따옴표 누락(SyntaxError), 57행 `TABLET_ANSWERABILITY_CHECK_ENABLES` → `..._ENABLED`(232행 사용 이름과 맞춤). 값(False)은 그대로.
+  - `app/mcp/scenarios/helpers.py`에 `html_to_markdown()` 추가(내부망 helpers 구현이 없어 표준 라이브러리로 새로 작성).
+  - `registry.py` TABLET_ISSUE rag_output_handler를 `tablet.tablet_rag_output`(code `tablet.tablet_rag_output.v1`)로 변경.
+  - `tests/test_tablet_scenarios.py`를 내부망 동작 기준으로 재작성(1·2차 payload, 2차 판단, 점수 임계값, answerability 스위치, 스트림).
+  - 문서: `docs/handover/09_TABLET_SCENARIO_TO_ANSWER.md` TABLET 전용 절(흐름·검색 인자·2차 검색·전처리·점수 필터·답변·로그·변경 위치) 갱신, `docs/10_SCENARIO_CATALOG.md` handler 이름 갱신.
+- **확인 / 테스트 결과**: `import app.api` 정상. 태블릿 테스트 17건 통과. 전체 테스트 508 passed / 21 failed — 실패 21건은 작업 전 기준선과 동일(신규 실패 없음). 내부 MCP·GenOS 실제 호출은 미검증.
+- **다음 모델 전달사항**:
+  - graph `_apply_rag_batch_second_search()`는 아직 QUALIFICATION·RP만 처리한다. TABLET 2차 검색을 쓰려면 이 분기에 `tablet.tablet_second_search_decision` / `tablet.tablet_document_character_count`를 추가해야 한다(미반영).
+  - `preprocess_tablet_documents()`는 result None일 때 `0`을 반환해 이후 필터에서 TypeError가 난다(내부망 코드 그대로 유지).
+  - `_stream_tablet_answer()`는 documents[0]의 content만 LLM에 넣는다. 2차(chunk 30건)를 연결하면 나머지 chunk가 빠진다.
+  - tablet.py의 `_NO_DOCUMENTS_ANSWER`/`_NOT_ANSWERABLE_ANSWER`와 fixed_responses.py의 TABLET RAG·무데이터 문구가 서로 다르다.
+  - `split_text` import는 사용되지 않음(내부망 그대로).

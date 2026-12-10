@@ -12,15 +12,14 @@ from app.mcp.scenarios.contracts import (
 )
 from app.mcp.scenarios.registry import get_scenario_handler_spec
 from app.mcp.scenarios.tablet import (
-    TABLET_DOCUMENT_SEARCH_STEP_CODE,
-    TABLET_FAQ_DOCUMENT_ID,
-    TABLET_SEARCH_COLUMNS,
-    TABLET_SEARCH_DENSE_WEIGHT,
-    TABLET_SEARCH_NAME,
-    TABLET_SEARCH_OUTPUT_TYPE,
-    TABLET_SEARCH_TOP_K,
-    tablet_document_rag_output,
+    TABLET_DOCUMENT_CHARACTER_THRESHOLD,
+    TABLET_FIRST_SEARCH_NUM_RESULTS,
+    TABLET_FIRST_SEARCH_OUTPUT_TYPE,
+    TABLET_SECOND_SEARCH_NUM_RESULTS,
+    TABLET_SECOND_SEARCH_OUTPUT_TYPE,
     tablet_document_search,
+    tablet_rag_output,
+    tablet_second_search_decision,
 )
 from app.subagents.fixed_responses import (
     get_rag_fixed_response,
@@ -32,6 +31,9 @@ from app.subagents.prompt_loader import SubagentPromptLoader
 
 
 FAQ_BODY = "실명인증 오류가 나면 신분증을 다시 촬영하고 재시도한다."
+FAQ_DOCUMENT_ID = "ULD_20260002000000000001_00"
+FIRST_STEP = "TABLET_DOCUMENT_SEARCH"
+SECOND_STEP = "TABLET_DOCUMENT_SEARCH_SECOND"
 
 # 고정 안내로 끝나는 세부 시나리오다. MCP를 호출하지 않는다.
 FIXED_DETAIL_CODES = (
@@ -41,19 +43,17 @@ FIXED_DETAIL_CODES = (
 )
 
 
-def _document(*, cnk_id: str, content: str) -> dict[str, Any]:
-    """운영 검색 응답과 같은 형태의 문서 한 건.
-
-    columns에는 cnk_cn을 요청하지만 실제 응답은 본문을 content로 돌려주고
-    rank/score를 덧붙인다.
-    """
+def _document(
+    *, cnk_id: str, content: str, score: float = 0.93
+) -> dict[str, Any]:
+    """운영 검색 응답과 같은 형태의 문서 한 건."""
 
     return {
         "rank": 1,
-        "score": 0.93,
+        "score": score,
         "cnk_id": cnk_id,
         "content": content,
-        "doc_id": TABLET_FAQ_DOCUMENT_ID,
+        "doc_id": FAQ_DOCUMENT_ID,
         "orn_nm": "태블릿유치 FAQ_260826_모집인.xlsx",
         "tit_nm": "태블릿유치 FAQ",
     }
@@ -119,6 +119,7 @@ def _context(
     executor: Any,
     detail_scenario_code: str = "TABLET_ISSUE",
     parameters: dict[str, Any] | None = None,
+    rag_search_pass: str = "FIRST",
 ) -> ScenarioMcpHandlerContext:
     return ScenarioMcpHandlerContext(
         handler_code="tablet.tablet_issue.v1",
@@ -132,57 +133,44 @@ def _context(
         thread_id="thread-1",
         request_context={"access_token": "access-token"},
         refined_query="태블릿에서 실명인증 오류가 나요",
+        rag_search_pass=rag_search_pass,
     )
 
 
 class SearchArgumentContractTests(unittest.IsolatedAsyncioTestCase):
-    async def test_search_arguments_match_internal_contract(self) -> None:
+    async def test_first_search_arguments_match_internal_contract(self) -> None:
         executor = RecordingExecutor()
         await tablet_document_search(_context(executor=executor))
-        arguments = executor.arguments_for(TABLET_DOCUMENT_SEARCH_STEP_CODE)
+        arguments = executor.arguments_for(FIRST_STEP)
 
         self.assertEqual(
-            sorted(arguments),
-            [
-                "columns",
-                "dense_weight",
-                "filter",
-                "name",
-                "output_type",
-                "query",
-                "top_k",
-            ],
+            arguments,
+            {
+                "name": "msl001_search_hybrid",
+                "query": "태블릿 실명인증 오류 해결 방법",
+                "columns": "cnk_id, doc_id, tit_nm, orn_nm, cnk_cn",
+                "top_k": TABLET_FIRST_SEARCH_NUM_RESULTS,
+                "dense_weight": 0.5,
+                "filter": f'{{"doc_id":["{FAQ_DOCUMENT_ID}"]}}',
+                "output_type": TABLET_FIRST_SEARCH_OUTPUT_TYPE,
+            },
         )
-        self.assertEqual(arguments["name"], TABLET_SEARCH_NAME)
-        self.assertEqual(arguments["columns"], TABLET_SEARCH_COLUMNS)
-        self.assertEqual(arguments["dense_weight"], TABLET_SEARCH_DENSE_WEIGHT)
-        self.assertEqual(arguments["output_type"], TABLET_SEARCH_OUTPUT_TYPE)
-        self.assertEqual(TABLET_SEARCH_OUTPUT_TYPE, "doc")
-        self.assertEqual(tablet.TABLET_SEARCH_TOOL_NAME, "databricks_search_vdb")
-        # doc 단위 검색이라 문서 한 건으로 고정이고 값은 문자열이다.
-        self.assertEqual(TABLET_SEARCH_TOP_K, 1)
-        self.assertEqual(arguments["top_k"], "1")
-        self.assertIsInstance(arguments["top_k"], str)
+        self.assertIsInstance(arguments["top_k"], int)
+        self.assertIsInstance(arguments["dense_weight"], float)
 
-    async def test_filter_uses_doc_id_with_faq_document(self) -> None:
+    async def test_second_search_uses_second_step_and_payload(self) -> None:
         executor = RecordingExecutor()
-        await tablet_document_search(_context(executor=executor))
-        arguments = executor.arguments_for(TABLET_DOCUMENT_SEARCH_STEP_CODE)
-        self.assertEqual(
-            arguments["filter"],
-            f'{{"doc_id":["{TABLET_FAQ_DOCUMENT_ID}"]}}',
+        execution = await tablet_document_search(
+            _context(executor=executor, rag_search_pass="SECOND")
         )
-        self.assertNotIn("blsm_doc_id", arguments["filter"])
-        self.assertEqual(TABLET_FAQ_DOCUMENT_ID, "ULD_20260002000000000001_00")
+        arguments = executor.arguments_for(SECOND_STEP)
+        self.assertEqual(execution.workflow_step_code, SECOND_STEP)
+        self.assertEqual(arguments["top_k"], TABLET_SECOND_SEARCH_NUM_RESULTS)
+        self.assertEqual(
+            arguments["output_type"], TABLET_SECOND_SEARCH_OUTPUT_TYPE
+        )
 
     async def test_rag_query_is_used_and_falls_back_to_refined_query(self) -> None:
-        executor = RecordingExecutor()
-        await tablet_document_search(_context(executor=executor))
-        self.assertEqual(
-            executor.arguments_for(TABLET_DOCUMENT_SEARCH_STEP_CODE)["query"],
-            "태블릿 실명인증 오류 해결 방법",
-        )
-
         fallback_executor = RecordingExecutor()
         await tablet_document_search(
             _context(
@@ -191,29 +179,98 @@ class SearchArgumentContractTests(unittest.IsolatedAsyncioTestCase):
             )
         )
         self.assertEqual(
-            fallback_executor.arguments_for(TABLET_DOCUMENT_SEARCH_STEP_CODE)[
-                "query"
-            ],
+            fallback_executor.arguments_for(FIRST_STEP)["query"],
             "태블릿에서 실명인증 오류가 나요",
         )
 
-    async def test_unknown_detail_code_is_rejected(self) -> None:
-        with self.assertRaises(ValueError):
-            await tablet_document_search(
-                _context(
-                    executor=RecordingExecutor(),
-                    detail_scenario_code="PASSWORD_RESET",
-                    parameters={},
-                )
+    async def test_unknown_detail_code_uses_default_document(self) -> None:
+        executor = RecordingExecutor()
+        await tablet_document_search(
+            _context(
+                executor=executor,
+                detail_scenario_code="PASSWORD_RESET",
+                parameters={},
             )
+        )
+        self.assertEqual(
+            executor.arguments_for(FIRST_STEP)["filter"],
+            f'{{"doc_id":["{FAQ_DOCUMENT_ID}"]}}',
+        )
+
+
+def _execution(
+    rows: list[dict[str, Any]] | None,
+    *,
+    step_code: str = FIRST_STEP,
+    succeeded: bool = True,
+) -> McpExecutionResult:
+    return McpExecutionResult(
+        backend="fake",
+        tool_name="databricks_search_vdb",
+        request_id="req-1",
+        arguments={},
+        succeeded=succeeded,
+        outcome="SUCCESS" if succeeded else "ERROR",
+        result=_payload(rows) if rows is not None else None,
+        workflow_step_code=step_code,
+    )
+
+
+class SecondSearchDecisionTests(unittest.TestCase):
+    def test_long_first_result_requests_second_search(self) -> None:
+        long_body = "가" * (TABLET_DOCUMENT_CHARACTER_THRESHOLD + 1)
+        decision = tablet_second_search_decision(
+            [("TABLET_ISSUE", _execution([_document(cnk_id="a", content=long_body)]))]
+        )
+        self.assertTrue(decision["should_search_again"])
+        self.assertEqual(
+            decision["total_character_count"],
+            TABLET_DOCUMENT_CHARACTER_THRESHOLD + 1,
+        )
+
+    def test_short_or_second_or_failed_result_stops(self) -> None:
+        long_body = "가" * (TABLET_DOCUMENT_CHARACTER_THRESHOLD + 1)
+        cases = {
+            "short": _execution([_document(cnk_id="a", content=FAQ_BODY)]),
+            "second": _execution(
+                [_document(cnk_id="a", content=long_body)], step_code=SECOND_STEP
+            ),
+            "failed": _execution(
+                [_document(cnk_id="a", content=long_body)], succeeded=False
+            ),
+            "none": _execution(None),
+        }
+        for name, execution in cases.items():
+            with self.subTest(name=name):
+                decision = tablet_second_search_decision(
+                    [("TABLET_ISSUE", execution)]
+                )
+                self.assertFalse(decision["should_search_again"])
 
 
 class _Answerability:
     def __init__(self, answerable: bool = True) -> None:
         self.answerable = answerable
+        self.called = False
 
     async def is_answerable(self, *, query: str, documents: Any) -> bool:
+        self.called = True
         return self.answerable
+
+
+class _FakeChunk:
+    def __init__(self, content: str) -> None:
+        self.content = content
+
+
+class _FakeLlm:
+    def __init__(self) -> None:
+        self.messages: Any = None
+
+    async def astream(self, messages: Any):
+        self.messages = messages
+        for piece in ("실명인증 ", "재시도"):
+            yield _FakeChunk(piece)
 
 
 def _rag_context(
@@ -221,22 +278,13 @@ def _rag_context(
     rows: list[dict[str, Any]],
     answerability: Any = None,
     detail_scenario_code: str = "TABLET_ISSUE",
+    llm: Any = None,
 ) -> ScenarioRagOutputContext:
-    execution = McpExecutionResult(
-        backend="fake",
-        tool_name=tablet.TABLET_SEARCH_TOOL_NAME,
-        request_id="faq-1",
-        arguments={},
-        succeeded=True,
-        outcome="SUCCESS",
-        result=_payload(rows),
-        workflow_step_code=TABLET_DOCUMENT_SEARCH_STEP_CODE,
-    )
     return ScenarioRagOutputContext(
         items=(
             ScenarioRagOutputItem(
                 match_index=0,
-                execution=execution,
+                execution=_execution(rows),
                 scenario_code="TABLET_SUPPORT_DOCUMENTS",
                 detail_scenario_code=detail_scenario_code,
                 query="태블릿 실명인증 오류 해결 방법",
@@ -248,7 +296,7 @@ def _rag_context(
         chat_history=(),
         request_user={"id": "S100001"},
         answerability=answerability or _Answerability(),
-        llm=None,
+        llm=llm,
         system_prompt="테스트 시스템 프롬프트",
         endpoint="test",
         model="test-model",
@@ -258,68 +306,79 @@ def _rag_context(
 
 class RagOutputTests(unittest.IsolatedAsyncioTestCase):
     async def test_document_reaches_the_answer(self) -> None:
-        output = await tablet_document_rag_output(
-            _rag_context(rows=[_document(cnk_id="faq-1", content=FAQ_BODY)])
+        llm = _FakeLlm()
+        output = await tablet_rag_output(
+            _rag_context(
+                rows=[_document(cnk_id="faq-1", content=FAQ_BODY)], llm=llm
+            )
         )
         self.assertEqual(
             [item["document_id"] for item in output.source_documents],
-            ["faq-1"],
+            [FAQ_DOCUMENT_ID],
         )
         self.assertEqual(output.metadata["documentCount"], 1)
-        self.assertEqual(output.metadata["documentId"], TABLET_FAQ_DOCUMENT_ID)
+        self.assertEqual(output.metadata["searchPass"], "FIRST")
+        answer = "".join([chunk async for chunk in output.answer])
+        self.assertEqual(answer, "실명인증 재시도")
+        self.assertIn(FAQ_BODY, llm.messages[1].content)
+        self.assertEqual(llm.messages[0].content, "테스트 시스템 프롬프트")
 
-    async def test_cnk_cn_body_is_still_read_as_fallback(self) -> None:
-        output = await tablet_document_rag_output(
+    async def test_cnk_cn_body_and_html_are_read(self) -> None:
+        output = await tablet_rag_output(
             _rag_context(
                 rows=[
                     {
-                        "cnk_id": "faq-legacy",
-                        "doc_id": TABLET_FAQ_DOCUMENT_ID,
+                        "score": 0.9,
+                        "doc_id": FAQ_DOCUMENT_ID,
                         "tit_nm": "태블릿유치 FAQ",
-                        "orn_nm": "태블릿유치 FAQ.xlsx",
-                        "cnk_cn": FAQ_BODY,
+                        "cnk_cn": "<p>실명인증<br>오류</p>",
                     }
                 ]
             )
         )
-        self.assertEqual(
-            [item["document_id"] for item in output.source_documents],
-            ["faq-legacy"],
-        )
+        self.assertEqual(output.source_documents[0]["content"], "실명인증\n오류")
 
-    async def test_empty_document_body_returns_fixed_answer(self) -> None:
-        output = await tablet_document_rag_output(
-            _rag_context(rows=[_document(cnk_id="faq-empty", content="")])
-        )
-        self.assertEqual(
-            output.answer,
-            get_rag_fixed_response("TABLET", "NO_DOCUMENTS"),
-        )
+    async def test_low_score_or_empty_body_returns_fixed_answer(self) -> None:
+        for rows in (
+            [_document(cnk_id="faq-low", content=FAQ_BODY, score=0.5)],
+            [_document(cnk_id="faq-empty", content="")],
+        ):
+            with self.subTest(rows=rows):
+                output = await tablet_rag_output(_rag_context(rows=rows))
+                self.assertEqual(output.answer, tablet._NO_DOCUMENTS_ANSWER)
+                self.assertEqual(
+                    output.metadata, {"reason": "no_retrieval_documents"}
+                )
 
-    async def test_none_result_returns_fixed_answer(self) -> None:
-        context = _rag_context(rows=[_document(cnk_id="faq-1", content=FAQ_BODY)])
-        context.items[0].execution.result = None
-        output = await tablet_document_rag_output(context)
-        self.assertEqual(
-            output.answer,
-            get_rag_fixed_response("TABLET", "NO_DOCUMENTS"),
-        )
-
-    async def test_not_answerable_returns_fixed_answer(self) -> None:
-        output = await tablet_document_rag_output(
-            _rag_context(
-                rows=[_document(cnk_id="faq-1", content=FAQ_BODY)],
-                answerability=_Answerability(False),
+    async def test_answerability_check_follows_switch(self) -> None:
+        answerability = _Answerability(False)
+        original = tablet.TABLET_ANSWERABILITY_CHECK_ENABLED
+        try:
+            tablet.TABLET_ANSWERABILITY_CHECK_ENABLED = True
+            output = await tablet_rag_output(
+                _rag_context(
+                    rows=[_document(cnk_id="faq-1", content=FAQ_BODY)],
+                    answerability=answerability,
+                )
             )
-        )
-        self.assertEqual(
-            output.answer,
-            get_rag_fixed_response("TABLET", "NOT_ANSWERABLE"),
-        )
+            self.assertEqual(output.answer, tablet._NOT_ANSWERABLE_ANSWER)
+
+            tablet.TABLET_ANSWERABILITY_CHECK_ENABLED = False
+            answerability.called = False
+            output = await tablet_rag_output(
+                _rag_context(
+                    rows=[_document(cnk_id="faq-1", content=FAQ_BODY)],
+                    answerability=answerability,
+                )
+            )
+            self.assertFalse(answerability.called)
+            self.assertNotEqual(output.answer, tablet._NOT_ANSWERABLE_ANSWER)
+        finally:
+            tablet.TABLET_ANSWERABILITY_CHECK_ENABLED = original
 
     async def test_unknown_detail_code_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
-            await tablet_document_rag_output(
+            await tablet_rag_output(
                 _rag_context(
                     rows=[_document(cnk_id="faq-1", content=FAQ_BODY)],
                     detail_scenario_code="PASSWORD_CHANGE",
@@ -370,7 +429,7 @@ class RegistrationTests(unittest.TestCase):
         self.assertIs(spec.handler, tablet.tablet_document_search)
         self.assertIs(
             spec.rag_output_handler,
-            tablet.tablet_document_rag_output,
+            tablet.tablet_rag_output,
         )
         self.assertIsNone(spec.output_handler)
 

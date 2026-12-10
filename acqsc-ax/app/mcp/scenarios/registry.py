@@ -232,8 +232,8 @@ SCENARIO_HANDLER_REGISTRY: dict[
     ("TABLET", "TABLET_ISSUE"): _spec(
         "tablet.tablet_issue.v1",
         tablet.tablet_document_search,
-        rag_output_handler=tablet.tablet_document_rag_output,
-        rag_output_handler_code="tablet.tablet_document_rag_output.v1",
+        rag_output_handler=tablet.tablet_rag_output,
+        rag_output_handler_code="tablet.tablet_rag_output.v1",
         answer_stream_policy="guard_each_chunk",
     ),
     ("QUALIFICATION", "NEW_MEMBER_QUALIFICATION"): _spec(

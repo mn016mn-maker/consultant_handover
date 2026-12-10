@@ -773,7 +773,7 @@ SKT·KT·LGU+·알뜰폰의 통신/전화/휴대폰요금 자동납부 연결 �
 
 - 추출 parameter: `rag_query`, `keywords`
 - 실행 handler: `tablet.tablet_document_search()`
-- rag_output_handler: `tablet.tablet_document_rag_output()`
+- rag_output_handler: `tablet.tablet_rag_output()`
 - 스트리밍 정책: `guard_each_chunk`
 - 답변 prompt: [rag/tablet/tablet_issue.md](../prompts/answer-generation/v1/rag/tablet/tablet_issue.md)
 - 추천질문 설정: 2개. 표시 여부는 API 결과 조건에 따름.
