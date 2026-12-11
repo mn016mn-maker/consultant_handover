@@ -100,9 +100,7 @@ scenarios:
           - "card_names"
           - "fee_holder"
           - "fee_market"
-        recommended_questions:
-          - "이 카드 가족카드 연회비도 알려줘"
-          - "이 카드 해외겸용 연회비는 얼마야?"
+        recommended_questions: []
       - code: "CARD_PERFORMANCE_REQUIREMENT"
         name: "전월실적 문의"
         description: "특정 카드의 특정 혜택을 받기 위해 필요한 전월 이용실적 금액"
@@ -112,9 +110,7 @@ scenarios:
           - "card_names"
           - "benefit_keywords"
           - "benefit_method"
-        recommended_questions:
-          - "이 카드 전월실적 제외되는 매출은 뭐야?"
-          - "이 카드 혜택 전체를 알려줘"
+        recommended_questions: []
       - code: "CARD_PERFORMANCE_EXCLUSION"
         name: "전월실적 제외 매출 문의"
         description: "특정 카드의 전월 이용실적 산정 시 제외되는 매출"
@@ -124,9 +120,7 @@ scenarios:
           - "card_names"
           - "benefit_keywords"
           - "benefit_method"
-        recommended_questions:
-          - "이 카드 혜택 전체를 알려줘"
-          - "이 카드 연회비는 얼마야?"
+        recommended_questions: []
       - code: "CARD_BENEFIT_GUIDE"
         name: "카드 혜택 문의"
         description: "특정 카드의 전체 혜택 또는 특정 혜택의 할인율·할인 한도·이용 횟수"
@@ -136,9 +130,7 @@ scenarios:
           - "card_names"
           - "benefit_keywords"
           - "benefit_method"
-        recommended_questions:
-          - "이 카드 혜택 받으려면 전월 실적 얼마 필요해?"
-          - "이 카드 연회비는 얼마야?"
+        recommended_questions: []
       - code: "BENEFIT_TARGET_CARDS"
         name: "대상카드 문의"
         description: "특정 혜택이 있는 카드 목록. 연회비 조건이 함께 있으면 함께 적용"
@@ -152,9 +144,7 @@ scenarios:
           - "fee_market"
           - "fee_min"
           - "fee_max"
-        recommended_questions:
-          - "그중 연회비 2만원 이하인 카드는?"
-          - "공항 라운지 되는 카드 뭐가 있어?"
+        recommended_questions: []
       - code: "CARD_BRAND_AVAILABILITY"
         name: "로고 문의"
         description: "특정 카드를 국내용·VISA·Master·AMEX·UnionPay 등 어떤 로고로 발급할 수 있는지"
@@ -162,9 +152,7 @@ scenarios:
           - "rag_query"
           - "keywords"
           - "card_names"
-        recommended_questions:
-          - "이 카드 해외겸용 연회비는 얼마야?"
-          - "이 카드 가족카드 발급 가능해?"
+        recommended_questions: []
       - code: "FAMILY_CARD_AVAILABILITY"
         name: "가족카드 발급 여부 문의"
         description: "특정 카드 상품이 가족카드를 제공하는지"
@@ -172,9 +160,7 @@ scenarios:
           - "rag_query"
           - "keywords"
           - "card_names"
-        recommended_questions:
-          - "이 카드 가족카드 연회비는 얼마야?"
-          - "이 카드 혜택 좀 알려줘"
+        recommended_questions: []
       - code: "CARD_PRODUCT_GUIDE_SEARCH"
         name: "카드 추천·비교·연회비 조건 조회"
         description: "여러 카드 비교, 연회비 금액 조건·정렬에 맞는 카드, 혜택과 연회비를 함께 건 추천"
@@ -191,6 +177,4 @@ scenarios:
           - "fee_max"
           - "fee_order"
           - "extreme_only"
-        recommended_questions:
-          - "연회비 없는 카드 알려줘"
-          - "두 카드의 혜택과 연회비를 비교해줘"
+        recommended_questions: []

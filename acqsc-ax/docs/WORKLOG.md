@@ -216,3 +216,9 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
   - `02_greeting_message_confirmation.md` (39행), `03_password_management.md` (38행).
 - **확인 / 테스트 결과**: 사진의 줄 번호(01: 16·34·46·63·83·97·108·116, 02: 9·20·29·38, 03: 12·22·29·34·38)와 일치. TABLET 번들 로드·스키마 생성 정상. `test_tablet_scenarios.py`, `test_current_configuration.py`, `test_scenario_answer_prompts.py`: 33 passed / 6 failed — 실패 6건은 모두 기존 기준선(PERFORMANCE_FEE·RP).
 - **다음 모델 전달사항**: 01의 93행 `"DB I/O ACCESS ERROR"` 따옴표 형태는 사진이 흐려 추정함. master에는 아직 합치지 않음.
+
+### [2026-12-11 09:52] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / claude/tablet-subagent-scenarios
+- **수행 내용**: 사용자 요청으로 `prompts/subagents/{product-guide,tablet,fee-policy}/v1/manifest.yaml`의 모든 detail `recommended_questions`를 `[]`로 변경(PRODUCT_GUIDE 8개, TABLET 4개, FEE_POLICY 1개). 질문 항목 외 다른 줄은 변경 없음.
+- **확인 / 테스트 결과**: YAML 파싱 시 13개 detail 모두 빈 배열. `create_recommended_question_registry()` 정상 생성(빈 배열 허용). 전체 테스트 505 passed / 23 failed — 직전과 동일(기준선 + PRODUCT_GUIDE 내부망 버그 2건).
+- **다음 모델 전달사항**: 이 세 에이전트 답변에는 추천 질문이 붙지 않는다. master에는 아직 합치지 않음.

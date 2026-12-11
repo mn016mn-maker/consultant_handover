@@ -44,11 +44,4 @@ scenarios:
           - "lookup_scope"
         parameter_defaults:
           lookup_scope: "FEE_CRITERIA"
-        recommended_questions:
-          - "이 카드 신규 발급은 몇 점으로 환산돼?"
-          - "아파트관리비 연결 실적 인정 기준을 알려줘"
-          - "일반SC와 제휴SC의 수수료 반영 비율을 알려줘"
-          - "연회비 없는 카드를 팔아도 모집인 실적으로 인정돼?"
-          - "복합 모집인이 이 카드를 판매할 수 있어?"
-          - "더원카드 몇 점이야?"
-          - "탭탭오 팔 수 있어?"
+        recommended_questions: []
