@@ -222,3 +222,12 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
 - **수행 내용**: 사용자 요청으로 `prompts/subagents/{product-guide,tablet,fee-policy}/v1/manifest.yaml`의 모든 detail `recommended_questions`를 `[]`로 변경(PRODUCT_GUIDE 8개, TABLET 4개, FEE_POLICY 1개). 질문 항목 외 다른 줄은 변경 없음.
 - **확인 / 테스트 결과**: YAML 파싱 시 13개 detail 모두 빈 배열. `create_recommended_question_registry()` 정상 생성(빈 배열 허용). 전체 테스트 505 passed / 23 failed — 직전과 동일(기준선 + PRODUCT_GUIDE 내부망 버그 2건).
 - **다음 모델 전달사항**: 이 세 에이전트 답변에는 추천 질문이 붙지 않는다. master에는 아직 합치지 않음.
+
+### [2026-12-11 10:02] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / claude/tablet-subagent-scenarios
+- **수행 내용**: 내부망 사진 기준으로 마스터 의도분석 에이전트 프롬프트 3개를 그대로 옮김.
+  - `prompts/intent-classification/v1/agents/tablet.md` (55→72행): 긴 줄을 사진대로 나누고, 선택하지 않는 경우에 "`태블릿` 없이도 TABLET" 표현 목록(62~70행)과 카드명+발급 옵션 구분(71~72행) 추가.
+  - `fee_policy.md` (64→93행): 대상 없는 일반 수수료 질문은 PERFORMANCE_FEE(35~38행), RP 현재 점수 조회는 PERFORMANCE_FEE(40~45, 71~72행), 실제 데이터 조회 문구, 판매 가능 여부 표현·`수수료 다 줘?`·`알피` 규칙(85~93행) 추가.
+  - `product_guide.md` (46→58행): 카드명+브랜드·발급 옵션은 PRODUCT_GUIDE, 카드명+실적기준·할인 기준도 PRODUCT_GUIDE(51~58행) 추가.
+- **확인 / 테스트 결과**: 사진의 줄 번호(tablet 14·30·44·49·62·71·72, fee_policy 30·40·47·66·71·85·89·90·93, product_guide 27·35·37·44·51·56·58)와 일치. 전체 테스트 505 passed / 23 failed — 직전과 실패 목록 동일.
+- **다음 모델 전달사항**: fee_policy.md 37행 "일반 수수료 FAQ 문의"의 FAQ는 사진이 흐려 추정함. master에는 아직 합치지 않음.
