@@ -208,3 +208,11 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
   - registry 연결: TABLET_ISSUE·FEE_CONVERSION_CRITERIA·PRODUCT_GUIDE 8개 detail 모두 handler+rag_output 등록. TABLET 고정답변 3개(GREETING_MESSAGE_CONFIRMATION, PASSWORD_CHANGE, PASSWORD_RESET)는 fixed_responses에 등록. 마스터 intent-classification에 세 에이전트 포함.
   - 관련 테스트 7개 파일: 152 passed / 10 failed. 실패 중 8건은 기존 기준선(PERFORMANCE_FEE·RP·action resume 관련), 2건은 위 내부망 버그(PRODUCT_GUIDE 판정 묶음 전부 실패 경우).
 - **다음 모델 전달사항**: 남은 알려진 한계 — (1) PRODUCT_GUIDE 혜택 판정 LLM 묶음이 모두 실패하면 TypeError로 해당 답변 실패, (2) PRODUCT_GUIDE detail 2개 이상이면 답변 규칙이 system prompt에 중복, (3) TABLET 답변은 documents[0]만 사용. 모두 내부망과 동일하게 유지.
+
+### [2026-12-11 09:48] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / claude/tablet-subagent-scenarios (master에서 새로 분기)
+- **수행 내용**: 내부망 사진 기준으로 TABLET 서브에이전트 시나리오 프롬프트 3개를 그대로 옮김.
+  - `prompts/subagents/tablet/v1/scenarios/01_tablet_issue.md` (116행): 선택 범위 7개 유형, 혼동하기 쉬운 경우, 대표 질문, 선택하지 않는 범위, 파라미터.
+  - `02_greeting_message_confirmation.md` (39행), `03_password_management.md` (38행).
+- **확인 / 테스트 결과**: 사진의 줄 번호(01: 16·34·46·63·83·97·108·116, 02: 9·20·29·38, 03: 12·22·29·34·38)와 일치. TABLET 번들 로드·스키마 생성 정상. `test_tablet_scenarios.py`, `test_current_configuration.py`, `test_scenario_answer_prompts.py`: 33 passed / 6 failed — 실패 6건은 모두 기존 기준선(PERFORMANCE_FEE·RP).
+- **다음 모델 전달사항**: 01의 93행 `"DB I/O ACCESS ERROR"` 따옴표 형태는 사진이 흐려 추정함. master에는 아직 합치지 않음.
