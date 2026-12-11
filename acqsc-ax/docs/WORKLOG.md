@@ -198,3 +198,13 @@ Claude, GPT, Antigravity가 작업 내역과 다음 모델 전달사항을 누�
   - 새 실패 2건은 내부망 코드의 실제 버그 때문이다: 판정 묶음이 모두 실패하면 `matched`가 None인데 `_filter_irrelevant_benefits()` 판정 로그가 `len(matched)`를 먼저 계산해 TypeError. 사용자 결정 전까지 내부망 코드 그대로 둠(고치면 `len(matched or ())`).
   - 세부 시나리오가 둘 이상인 PRODUCT_GUIDE 요청은 `system_for()`가 detail별 제목을 끼워 넣어 포함 검사가 실패하므로 답변 규칙이 system prompt에 두 번 들어간다.
   - `split_text` import는 이제 쓰이지 않음(내부망 그대로).
+
+### [2026-12-11 09:23] | Claude
+- **작업 공간 / 브랜치**: consultant_handover / ccr-72e4a631-hvl1qj
+- **수행 내용**: TABLET·FEE_POLICY·PRODUCT_GUIDE 서브에이전트 동작 점검만 수행(코드 변경 없음). 사용자 결정: `_filter_irrelevant_benefits()`의 `len(matched)` 버그는 내부망과 같게 두고 고치지 않음.
+- **확인 / 테스트 결과**:
+  - `import app.api` 정상. `prompts/subagents/registry.yaml`에서 세 에이전트 enabled, `SubagentPromptLoader().load_all()`로 세 번들 로드, `_create_output_model()` 스키마 생성 정상.
+  - manifest의 prompt_files·`card_name_retry.md`·`benefit_relevance.md`, answer-generation의 detail 프롬프트 10개, `rag/fee_policy/card_row_selection.md` 모두 존재.
+  - registry 연결: TABLET_ISSUE·FEE_CONVERSION_CRITERIA·PRODUCT_GUIDE 8개 detail 모두 handler+rag_output 등록. TABLET 고정답변 3개(GREETING_MESSAGE_CONFIRMATION, PASSWORD_CHANGE, PASSWORD_RESET)는 fixed_responses에 등록. 마스터 intent-classification에 세 에이전트 포함.
+  - 관련 테스트 7개 파일: 152 passed / 10 failed. 실패 중 8건은 기존 기준선(PERFORMANCE_FEE·RP·action resume 관련), 2건은 위 내부망 버그(PRODUCT_GUIDE 판정 묶음 전부 실패 경우).
+- **다음 모델 전달사항**: 남은 알려진 한계 — (1) PRODUCT_GUIDE 혜택 판정 LLM 묶음이 모두 실패하면 TypeError로 해당 답변 실패, (2) PRODUCT_GUIDE detail 2개 이상이면 답변 규칙이 system prompt에 중복, (3) TABLET 답변은 documents[0]만 사용. 모두 내부망과 동일하게 유지.
